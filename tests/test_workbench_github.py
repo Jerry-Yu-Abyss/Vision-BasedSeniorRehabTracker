@@ -161,11 +161,30 @@ class GitHubBoardTests(unittest.TestCase):
     def test_inconsistent_repository_issue_count_does_not_claim_fresh_data(self):
         original = self.service.sync()
         self.service.remote_repo["open_issues_count"] = 20
+        self.service.remote_issues[0]["title"] = "已實際取得的新標題"
         state = self.service.sync()
         self.assertTrue(state["stale"])
+        self.assertTrue(state["partial"])
         self.assertIn("尚未一致", state["sync_error"])
-        self.assertEqual(state["issues"], original["issues"])
+        self.assertEqual(state["issues"][0]["title"], "已實際取得的新標題")
         self.assertEqual(state["synced_at"], original["synced_at"])
+        self.assertIsNotNone(state["fetched_at"])
+
+    def test_first_partial_sync_displays_real_data_without_claiming_complete_sync(self):
+        self.service.remote_repo["open_issues_count"] = 9
+        state = self.service.sync()
+        self.assertTrue(state["stale"])
+        self.assertTrue(state["partial"])
+        self.assertIn("部分資料", state["sync_error"])
+        self.assertIsNone(state["synced_at"])
+        self.assertIsNotNone(state["fetched_at"])
+        self.assertEqual([i["number"] for i in state["issues"]], [8])
+        self.assertEqual([b["name"] for b in state["branches"]], ["master"])
+        self.assertEqual([m["login"] for m in state["members"]], ["Alice", "Bob"])
+        restarted = FakeService(self.root).snapshot()
+        self.assertTrue(restarted["stale"])
+        self.assertIn("部分資料快取", restarted["sync_error"])
+        self.assertEqual(len(restarted["issues"]), 1)
 
     def test_known_issue_and_created_branch_survive_lagging_collection_indexes(self):
         self.authenticated()

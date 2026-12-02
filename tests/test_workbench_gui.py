@@ -178,6 +178,19 @@ class WorkbenchGuiTests(unittest.TestCase):
         self.assertIn(self.base_env["path"], self.app._env_path_text.get())
         self.assertIn(self.base_env["python_path"], self.app._python_path_text.get())
 
+    def test_partial_snapshot_is_distinguished_from_offline_or_complete_sync(self):
+        self.app.state.update(partial=True, stale=True, synced_at=None,
+                              fetched_at="2026-12-03T02:56:00+08:00",
+                              sync_error="目前是部分資料")
+        self.app._update_header()
+        self.app.show_page("board")
+        self.assertIn("部分資料", self.app._sync_text.get())
+        self.assertNotIn("已同步", self.app._sync_text.get())
+        self.assertNotIn("離線快取", self.app._sync_text.get())
+        texts = [str(w.cget("text")) for w in self.descendants(self.app._board_panel)
+                 if w.winfo_class() == "Label"]
+        self.assertTrue(any("僅顯示已取得的部分資料" in text for text in texts))
+
 
 if __name__ == "__main__":
     unittest.main()

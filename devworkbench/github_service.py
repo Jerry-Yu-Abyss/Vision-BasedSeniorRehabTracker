@@ -88,7 +88,7 @@ class GitHubService:
 
     def _empty(self):
         return {"repository": self.repository, "default_branch": "master", "synced_at": None,
-                "stale": True, "sync_error": None, "members": [], "issues": [], "branches": [],
+                "fetched_at": None, "partial": False, "stale": True, "sync_error": None, "members": [], "issues": [], "branches": [],
                 "pull_requests": []}
 
     def _load_cache(self):
@@ -103,7 +103,8 @@ class GitHubService:
                 raise ValueError("invalid cache")
             data.pop("auth", None)
             data["stale"] = True
-            data["sync_error"] = "目前顯示上次儲存的快取，請按「同步 GitHub」取得最新資料。"
+            data["sync_error"] = ("目前顯示上次儲存的部分資料快取，請按「同步 GitHub」再試。" if data.get("partial") else
+                                  "目前顯示上次儲存的快取，請按「同步 GitHub」取得最新資料。")
             self._state = data
         except (OSError, ValueError, TypeError):
             self._state["sync_error"] = "無法讀取本機快取，請重新同步 GitHub。"
@@ -331,12 +332,15 @@ class GitHubService:
                 raw_issues = list(unique.values())
                 expected_open = repo.get("open_issues_count")
                 actual_open = sum(issue.get("state") == "open" for issue in raw_issues)
-                if type(expected_open) is int and expected_open != actual_open:
-                    raise GitHubError("GitHub 工作清單尚未一致，可能有其他人剛新增或修改工作；請稍後重新同步。")
+                partial = type(expected_open) is int and expected_open != actual_open
+                warning = "GitHub 工作清單尚未一致，目前是部分資料；請稍後重新同步。" if partial else None
                 people = self._paginate(self._prefix + "/assignees")
                 issues = [self._normalize_issue(i, branches, pulls) for i in raw_issues if "pull_request" not in i]
+                fetched_at = _stamp()
+                last_complete = self._state["synced_at"] if partial else fetched_at
                 self._state = {"repository": self.repository, "default_branch": repo["default_branch"],
-                               "synced_at": _stamp(), "stale": False, "sync_error": None,
+                               "synced_at": last_complete, "fetched_at": fetched_at, "partial": partial,
+                               "stale": partial, "sync_error": warning,
                                "members": self._members(people), "issues": issues,
                                "branches": branches, "pull_requests": pulls}
                 self._save_cache()

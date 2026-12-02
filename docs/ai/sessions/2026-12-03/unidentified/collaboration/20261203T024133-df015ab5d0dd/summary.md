@@ -34,6 +34,7 @@
 
 ## 驗證結果
 
+- 封存後補記（2026-12-03）：新增首次無快取同步的驗證及修正。GitHub 清單尚未一致時仍呈現已取得的真實資料，以 partial 標記，區分此次讀取時間與上次完整同步時間；本機全套增為 62 項測試，全部通過。已建立 [PR #9](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/9)，Issue #8 已移至待審查。此補記以獨立 Git commit 留痕。
 - 本機已執行 `python -m unittest discover -s tests -v`：60 項通過、無 skip；包含原協作工具、GitHub 分頁／認證／衝突／部分寫入／索引延遲、隔離安裝、模型失敗與完整性、GUI 拖移路由與背景主執行緒回呼等。
 - `python -m devworkbench --check` 通過；已驗證建立的 development venv 能載入 Tkinter。
 - 已用真實 GitHub API 公開同步取得八項 Issue；使用本機 Git 認證成功驗證讀寫權限，建立／確認 `feature/8-development-workbench`，將本次 Issue #8 標記為進行中，沒有指派未確認組員。憑證未輸出或寫入檔案。

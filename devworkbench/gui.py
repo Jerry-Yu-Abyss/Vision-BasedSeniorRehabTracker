@@ -186,13 +186,15 @@ class WorkbenchApp(tk.Tk):
         threading.Thread(target=read, name="workbench-local-git", daemon=True).start()
 
     def _update_header(self):
-        date = self.state.get("synced_at")
+        partial = bool(self.state.get("partial"))
+        date = self.state.get("fetched_at") if partial else self.state.get("synced_at")
         if date:
             try:
                 date = datetime.fromisoformat(date.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=8))).strftime("%m/%d %H:%M")
             except (ValueError, TypeError, AttributeError):
                 date = str(date)
-        self._sync_text.set(("離線快取" if self.state.get("stale") else "已同步") + (f"\n{date}（臺北）" if date else "\n尚未取得 GitHub 資料"))
+        label = "部分資料" if partial else ("離線快取" if self.state.get("stale") else "已同步")
+        self._sync_text.set(label + (f"\n{date}（臺北）" if date else "\n尚未完成完整同步"))
         self._refresh_buttons()
 
     def _redact(self, text):
@@ -316,7 +318,8 @@ class WorkbenchApp(tk.Tk):
         clear(self._board_panel)
         self._drop_targets = []
         if self.state.get("sync_error"):
-            self._notice(self._board_panel, "同步未完成，保留上次資料：" + str(self.state["sync_error"]), error=True)
+            prefix = "僅顯示已取得的部分資料：" if self.state.get("partial") else "同步未完成，保留上次資料："
+            self._notice(self._board_panel, prefix + str(self.state["sync_error"]), error=True)
         elif self.state.get("stale"):
             self._notice(self._board_panel, "目前顯示本機快取，請按「同步 GitHub」取得最新任務、分派與分支。")
         if not self.state.get("auth", {}).get("can_write"):
