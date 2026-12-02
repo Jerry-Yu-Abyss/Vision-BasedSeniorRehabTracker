@@ -1,1 +1,7 @@
 .codex-research/render/
+__pycache__/
+*.py[cod]
+.collab-local/
+.env
+.env.*
+!.env.example

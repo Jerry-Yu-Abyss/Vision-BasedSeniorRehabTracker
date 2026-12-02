@@ -1,0 +1,61 @@
+name: 工作任務
+description: 建立可分工、驗收與交接的工作。
+title: "[工作] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一張 Issue 對應一項可驗收的工作。建立後請在右側 Assignees 選擇實際負責人；尚未確定時保持未指派，不要填入推測的組員帳號。
+  - type: textarea
+    id: goal
+    attributes:
+      label: 工作目標
+      description: 說明要解決的問題與完成後的行為。
+      placeholder: "例如：讓使用者能查看同一位長者最近三次的動作紀錄。"
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 對話與工作主題
+      options:
+        - collaboration（協作流程）
+        - requirements（需求）
+        - pose（姿態分析）
+        - records（紀錄管理）
+        - ui（操作介面）
+        - testing（測試驗證）
+        - report（報告與展示）
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: 負責人
+      description: 填實際 GitHub 帳號；尚未分配請填「待認領」。正式指派以右側 Assignees 為準。
+      placeholder: "待認領"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 驗收條件
+      description: 列出可以檢查的完成條件，之後用實際結果逐項確認。
+      placeholder: |
+        - [ ] 完成預期功能或文件
+        - [ ] 提供適合本次修改的驗證結果
+        - [ ] 保存實際人機訊息與交接摘要，並在 PR 連結紀錄
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 相關資料與前置工作
+      description: 連結相關 Issue、文件、決策或現有程式；沒有就填「無」。
+      placeholder: "前置工作：#編號；需求文件：相對路徑或網址。"
+  - type: textarea
+    id: handoff
+    attributes:
+      label: 進度與交接連結
+      description: 工作開始後，以留言更新結果、阻礙、下一步及 session／PR 連結；任務狀態以本 Issue 為準。
+      placeholder: "尚未開始；完成後補上 docs/ai/sessions/.../summary.md 與 PR 連結。"

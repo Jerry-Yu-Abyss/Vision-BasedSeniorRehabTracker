@@ -1,0 +1,62 @@
+name: 問題回報
+description: 記錄可重現的錯誤，方便組員與 Codex 接手修復。
+title: "[問題] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        請提供實際觀察到的結果。截圖與紀錄請移除帳密、token 及可識別個人的資料；尚未確認的原因請標示為推測。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 問題描述
+      description: 哪個功能、在什麼情況下發生問題？
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 對話與工作主題
+      options:
+        - collaboration（協作流程）
+        - requirements（需求）
+        - pose（姿態分析）
+        - records（紀錄管理）
+        - ui（操作介面）
+        - testing（測試驗證）
+        - report（報告與展示）
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 重現步驟
+      placeholder: |
+        1. 使用的分支或 commit：
+        2. 執行的命令或操作：
+        3. 輸入資料或前置條件：
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際結果
+      description: 貼上必要的錯誤訊息或截圖，避免附上整份無關紀錄。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 環境與相關紀錄
+      description: 作業系統、相關軟體版本、Issue／PR，以及 docs/ai/sessions/.../ 的紀錄連結。
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影響與已嘗試的方法
+      description: 影響哪些使用情境？是否有暫時處理方式？請區分實際測試與推測。

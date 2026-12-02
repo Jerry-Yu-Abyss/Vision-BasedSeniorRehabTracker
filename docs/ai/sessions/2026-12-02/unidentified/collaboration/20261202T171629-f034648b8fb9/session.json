@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_id": "20261202T171629-f034648b8fb9",
+  "title": "建立多人 Codex 與 GitHub 協作流程",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-02T17:16:29+08:00",
+  "finished_at": "2026-12-02T17:17:26+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    1
+  ],
+  "pull_requests": [],
+  "parents": [],
+  "base_commit": "7e534b61d2ebdce62fcdf212b21468270c6bf17f",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-02T17:17:26+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

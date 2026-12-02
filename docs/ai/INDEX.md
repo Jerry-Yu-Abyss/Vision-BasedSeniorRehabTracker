@@ -1,0 +1,9 @@
+# Codex 對話與交接索引
+
+由 `python tools/collab.py index` 產生，請勿手動修改。
+按操作者／主題篩選時可用 `python tools/collab.py context --member <id> --topic <id>`。
+ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完整程度另外列示。
+
+| 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-02 | unidentified | collaboration | [建立多人 Codex 與 GitHub 協作流程](sessions/2026-12-02/unidentified/collaboration/20261202T171629-f034648b8fb9/summary.md) | ready | partial | #1 |

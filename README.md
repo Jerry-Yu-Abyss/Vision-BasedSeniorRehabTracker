@@ -1,0 +1,50 @@
+# 高齡者復健動作紀錄與建議系統
+
+期末專題：探討以攝影機與人體姿態分析，輔助復健動作紀錄、歷次追蹤與資訊彙整。現有成果是研究背景文件；復健應用程式、技術選型與測試尚未完成。
+
+## 多人與 Codex 協作
+
+| 需求 | 專案入口 |
+| --- | --- |
+| 組員名單與對話人員分類 | [team.json](docs/collaboration/team.json)；每份紀錄明列操作者與參與者 |
+| 對話框標題與主題分類 | [topics.json](docs/collaboration/topics.json)；標題可用中文，主題使用固定代碼 |
+| 實際人機對話、摘要與前後交接 | [對話索引](docs/ai/INDEX.md) |
+| 讓下一位組員的 Codex 找到歷程 | [AGENTS.md](AGENTS.md) 與 `context` 指令 |
+| 工作分配、負責人、驗收與 PR | [GitHub Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) |
+| 首次設定、保存對話與操作範例 | [協作手冊](docs/collaboration/README.md) |
+| 分支、提交與 Code Review | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+組員名單、正式分工與期末繳交日期尚未確定。Issues 先建立待認領的候選工作；技術及範圍由需求工作確認後再開發。
+
+## 組員開始工作的方式
+
+1. 安裝 Git、Python 3.10+ 與 Codex；使用各自的 GitHub 帳號，並由維護者加入儲存庫協作者。
+2. Clone 專案，在 Codex 開啟本專案資料夾。
+3. 於 Issues 認領一項工作，提供自己的 member ID 與 Issue 編號給 Codex。
+4. 使用下面的提示開始；完成後把交接紀錄與修改一起送 PR。
+
+```text
+請先讀 AGENTS.md、README.md 和 docs/ai/INDEX.md。
+我是 <team.json 中自己的 member ID>，要處理 Issue #<編號>。
+請讀這個 Issue 與相關摘要，確認程式現況，告訴我接續哪個 session，
+並依協作手冊保存本次實際可見對話、決策、驗證和下一步。
+```
+
+這是跨電腦、跨 Codex 聊天的檔案交接流程。對話需主動保存或匯入，GitHub 不會自動讀取每位組員的本機聊天。`AGENTS.md` 提供開工指引，實際歷程以已同步到 Git 的檔案為準。
+
+## 驗證協作工具
+
+```text
+python -m unittest discover -s tests -v
+python tools/collab.py index
+python tools/collab.py validate
+```
+
+不需 API key 或額外 Python 套件。這些檢查驗證紀錄格式及工具行為，並不驗證 AI 回答或研究結論正確性。
+
+## 現有資料
+
+- [研究背景論文標註版（15 篇）](紙本文件/第7組_高齡者復健動作紀錄與建議系統_研究背景論文標註版_15篇.docx)
+- `.codex-research/annotate_background.py`：既有文件處理腳本，依賴 python-docx 與原始專題文件；原始檔目前不在儲存庫內，因此不是可直接重跑的應用程式。
+
+儲存庫目前公開，保存對話前請移除不應公開的資訊並註明刪節。本專題尚未取得辨識準確度或臨床有效性的驗證結果。

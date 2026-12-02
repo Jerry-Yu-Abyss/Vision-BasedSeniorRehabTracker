@@ -1,0 +1,16 @@
+{
+  "members": [
+    {
+      "id": "jerry-yu-abyss",
+      "display_name": "Jerry-Yu-Abyss",
+      "github": "Jerry-Yu-Abyss",
+      "role": "儲存庫維護者；專題開發分工待確認"
+    },
+    {
+      "id": "unidentified",
+      "display_name": "操作者未確認（初始需求對話）",
+      "github": null,
+      "role": "僅供保存既有需求節錄，不代表任何已確認組員；請勿用於後續任務認領"
+    }
+  ]
+}
