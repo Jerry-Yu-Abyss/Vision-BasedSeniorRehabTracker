@@ -9,12 +9,28 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Require a task branch for pull requests
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          python - <<'PY'
+          import os, re
+          branch = os.environ['PR_BRANCH']
+          if not re.fullmatch(r'feature/[1-9][0-9]*-[a-z0-9]+(?:-[a-z0-9]+)*', branch):
+              raise SystemExit('Use feature/<issue>-<slug> for team work.')
+          PY
       - name: Test collaboration tools
         run: python -m unittest discover -s tests -v
       - name: Validate records and generated index

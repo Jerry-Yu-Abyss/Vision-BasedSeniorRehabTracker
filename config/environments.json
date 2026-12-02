@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "base",
+      "title": "基礎開發工具",
+      "description": "建立隔離的 Python 環境；Tkinter 工作台與協作工具使用標準函式庫，不需額外套件。",
+      "packages": [],
+      "models": []
+    },
+    {
+      "id": "documents",
+      "title": "文件處理（選配）",
+      "description": "安裝既有 Word 文件處理腳本需要的套件；原始專題文件仍需自行提供。",
+      "packages": ["python-docx==1.2.0"],
+      "models": []
+    },
+    {
+      "id": "pose-cpu",
+      "title": "姿態辨識原型（選配）",
+      "description": "MediaPipe 與 OpenCV CPU 原型環境及 Pose Landmarker Lite。僅提供選配，不代表專題已選定模型或通過準確度驗證。",
+      "packages": ["mediapipe==1.2.3", "opencv-contrib-python==5.1.0.95"],
+      "models": ["pose-landmarker-lite"]
+    }
+  ],
+  "models": [
+    {
+      "id": "pose-landmarker-lite",
+      "title": "Pose Landmarker Lite（選配）",
+      "filename": "pose_landmarker_lite.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+      "size_bytes": 5777746,
+      "source": "https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker",
+      "license": "請參考官方模型卡與來源頁面的使用條款",
+      "optional": true
+    }
+  ]
+}
