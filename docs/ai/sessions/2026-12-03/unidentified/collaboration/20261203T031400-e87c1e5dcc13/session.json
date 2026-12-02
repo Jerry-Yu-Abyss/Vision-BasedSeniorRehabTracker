@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T031400-e87c1e5dcc13",
+  "title": "修正 Windows 雙擊啟動失敗",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T03:14:00+08:00",
+  "finished_at": "2026-12-03T03:14:00+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    8
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T024133-df015ab5d0dd"
+  ],
+  "base_commit": "235adc5cd89913b384fa191c161b1184d8d0e5c2",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T03:14:00+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

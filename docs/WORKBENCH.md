@@ -12,6 +12,8 @@ python -m devworkbench
 
 工作台自身只用 Python 標準函式庫，不需先下載大型模型或另裝 GUI 套件。用以下指令檢查 Python、Tk 與設定檔：
 
+Windows 啟動器會優先使用 `.venvs/development`，再嘗試 PATH 中的 Python 與 `py -3`，確認版本及 Tkinter 可載入後才啟動。`.cmd` 檔需使用 CRLF 換行；專案的 `.gitattributes` 會在 Git checkout 時保留此格式。
+
 ```powershell
 python -m devworkbench --check
 ```

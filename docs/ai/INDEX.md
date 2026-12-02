@@ -6,5 +6,6 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | unidentified | collaboration | [修正 Windows 雙擊啟動失敗](sessions/2026-12-03/unidentified/collaboration/20261203T031400-e87c1e5dcc13/summary.md) | ready | partial | #8 |
 | 2026-12-03 | unidentified | collaboration | [Tkinter 工作看板與虛擬環境管理 GUI](sessions/2026-12-03/unidentified/collaboration/20261203T024133-df015ab5d0dd/summary.md) | ready | partial | #8 |
 | 2026-12-02 | unidentified | collaboration | [建立多人 Codex 與 GitHub 協作流程](sessions/2026-12-02/unidentified/collaboration/20261202T171629-f034648b8fb9/summary.md) | ready | partial | #1 |
