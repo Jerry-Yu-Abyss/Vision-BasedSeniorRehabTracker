@@ -328,6 +328,24 @@ class CollaborationWorkflowTests(unittest.TestCase):
                 self.cli("import", sid, "--file", self.source(json.dumps(content)), expected=1)
                 self.assertEqual(collab.read_json(collab.find(sid)[0] / "messages.json"), [])
 
+    def test_context_reads_only_metadata_without_loading_archive_text(self):
+        sid = self.create()
+        self.complete(sid)
+        original_read_text = Path.read_text
+
+        def metadata_only(path, *args, **kwargs):
+            if path.name in ("messages.json", "transcript.md", "summary.md"):
+                self.fail(f"context 不應載入保存原文或摘要全文：{path.name}")
+            return original_read_text(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", metadata_only):
+            output, _ = self.cli("context", "--topic", self.topic, "--limit", "1")
+        self.assertIn(sid, output)
+        self.assertIn("summary.md", output)
+        self.assertIn("Git commit", output)
+        self.assertNotIn("請保存這次的協作過程。", output)
+        self.assertNotIn("已建立可供接手者閱讀的紀錄。", output)
+
 
 if __name__ == "__main__":
     unittest.main()
