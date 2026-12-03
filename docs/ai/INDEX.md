@@ -6,6 +6,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | unidentified | ui | [新增主線與分支的 Git 提交圖](sessions/2026-12-03/unidentified/ui/20261203T141858-6c077c19552c/summary.md) | ready | partial | #10 |
 | 2026-12-03 | unidentified | testing | [修正 PR9 Windows CI 短路徑比較](sessions/2026-12-03/unidentified/testing/20261203T134347-9c028cce9b2d/summary.md) | ready | partial | #8 |
 | 2026-12-03 | unidentified | collaboration | [新增 zion931029 與 Jiuwoa 組員](sessions/2026-12-03/unidentified/collaboration/20261203T132149-1fdedf43d03c/summary.md) | ready | partial | #1 |
 | 2026-12-03 | unidentified | collaboration | [修正 Windows 雙擊啟動失敗](sessions/2026-12-03/unidentified/collaboration/20261203T031400-e87c1e5dcc13/summary.md) | ready | partial | #8 |
