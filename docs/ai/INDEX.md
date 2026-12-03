@@ -7,6 +7,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [查核 PR18 的受保護分支合併阻擋原因](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T202511-de39d99b82e5/summary.md) | ready | partial | #17 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [完整保存專案對話並限制 AI 查閱逐字稿](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T201035-5f9de9fd0537/summary.md) | ready | complete | #17 |
 | 2026-12-03 | unidentified | collaboration | [完整保留 ABC 工作項目原文名稱](sessions/2026-12-03/unidentified/collaboration/20261203T191409-c48c5997e5de/summary.md) | ready | partial | #3 |
 | 2026-12-03 | unidentified | collaboration | [只保留 ABC 三項工作並移除其他任務](sessions/2026-12-03/unidentified/collaboration/20261203T190459-f82030b301af/summary.md) | ready | partial | #3 |
