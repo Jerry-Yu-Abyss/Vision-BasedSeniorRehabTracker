@@ -28,7 +28,13 @@
 
 目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa；各工作席位的人選與期末繳交日期尚未確定。Issues 已依三個工作包整理為待認領任務；技術與 MVP 細節由情境研究確認。
 
-工作清單只保留 [A／B／C 三項工作](docs/collaboration/TASKS.md)：A 情境研究／輔助設計／成功準則（#2，1 人）、B 視覺捕捉／輸出介面（#3，2 人）、C 模型串接 GUI／UI／UX（#5，1 人）。團隊共四人，第四位的 GitHub 帳號待補；各席人選與期限待確認。B 兩人共用一張卡，各自使用個人分支及 PR。
+工作清單只保留 [A／B／C 三項工作](docs/collaboration/TASKS.md)，名稱依使用者原文完整保留：
+
+- A（1 人）：[研究第一線復健師的工作情境給出可行的{輔助功能設計}並定義{系統成功準則}](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/2)
+- B（2 人）：[根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{輸出接口}使得數據資料可以有效輸出](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/3)
+- C（1 人）：[設計{GUI來接入模型} 並且考慮復健師的{工作情境設計適合的UI/UX}](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5)
+
+團隊共四人，第四位的 GitHub 帳號待補；各席人選與期限待確認。B 兩人共用一張卡，各自使用個人分支及 PR。
 
 ## 組員開始工作的方式
 

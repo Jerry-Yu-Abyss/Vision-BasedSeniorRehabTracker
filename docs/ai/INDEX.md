@@ -6,6 +6,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | unidentified | collaboration | [完整保留 ABC 工作項目原文名稱](sessions/2026-12-03/unidentified/collaboration/20261203T191409-c48c5997e5de/summary.md) | ready | partial | #3 |
 | 2026-12-03 | unidentified | collaboration | [只保留 ABC 三項工作並移除其他任務](sessions/2026-12-03/unidentified/collaboration/20261203T190459-f82030b301af/summary.md) | ready | partial | #3 |
 | 2026-12-03 | unidentified | collaboration | [重整三工作包與四人席位分工](sessions/2026-12-03/unidentified/collaboration/20261203T184920-ec9681743fae/summary.md) | ready | partial | #14 |
 | 2026-12-03 | unidentified | collaboration | [解決 PR11 與主線對話索引衝突](sessions/2026-12-03/unidentified/collaboration/20261203T155805-f7182a414f9d/summary.md) | ready | partial | #10 |
