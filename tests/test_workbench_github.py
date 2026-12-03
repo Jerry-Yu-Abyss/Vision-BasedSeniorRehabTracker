@@ -26,6 +26,7 @@ class FakeService(GitHubService):
         self.counter = 1
         self.remote_repo = {"default_branch": "master", "permissions": {"push": True}}
         self.remote_people = [{"login": "Alice", "avatar_url": "https://github.com/alice.png"}, {"login": "Bob"}]
+        self.remote_login = "Alice"
         self.remote_branches = [{"name": "master", "commit": {"sha": "a" * 40}}]
         self.remote_pulls = []
         self.remote_labels = {"bug", "keep-me"}
@@ -42,7 +43,7 @@ class FakeService(GitHubService):
         if path == "/user":
             if self._token == "invalid":
                 raise GitHubError("認證失敗", 401)
-            return {"login": "Alice"}, {}
+            return {"login": self.remote_login}, {}
         if path == PREFIX:
             return deepcopy(self.remote_repo), {}
         if method == "GET" and path.endswith("/assignees"):
@@ -243,15 +244,59 @@ class GitHubBoardTests(unittest.TestCase):
         self.assertLess(created_at, updated_at)
         self.assertEqual(state["issues"][0]["status"], "in_progress")
 
-    def test_existing_work_branch_is_reused_and_kept_when_done(self):
+    def test_other_collaborator_branch_does_not_replace_current_users_branch(self):
         self.service.remote_branches.append({"name": "feature/8-bob", "commit": {"sha": "b" * 40}})
+        self.service.remote_issues[0]["assignees"] = [{"login": "Bob"}]
         self.authenticated()
-        self.service.update_issue(8, status="review")
-        state = self.service.update_issue(8, status="done")
+        self.service.update_issue(8, status="in_progress")
+        state = self.service.update_issue(8, status="review")
+        branches = {b["name"]: b["sha"] for b in state["issues"][0]["branches"]}
+        self.assertEqual(branches, {"feature/8-bob": "b" * 40, "feature/8-alice": "a" * 40})
+        self.assertEqual(state["issues"][0]["assignees"], ["Bob"])
+        self.assertEqual(state["issues"][0]["state"], "open")
+        self.assertEqual(sum(call[0] == "POST" and call[1].endswith("/git/refs") for call in self.service.calls), 1)
+
+    def test_two_authenticated_collaborators_create_separate_idempotent_branches(self):
+        self.service.remote_issues[0]["assignees"] = [{"login": "Alice"}]
+        self.authenticated()
+        alice = self.service.create_branch(8)
+        self.service.remote_login = "Bob"
+        self.service.connect("bobs-unit-test-secret")
+        bob = self.service.create_branch(8)
+        self.assertEqual(alice["name"], "feature/8-alice")
+        self.assertEqual(bob["name"], "feature/8-bob")
+        self.assertEqual(self.service.create_branch(8), bob)
+        self.assertEqual(self.service.remote_issues[0]["assignees"], [{"login": "Alice"}])
+        self.assertEqual(sum(call[0] == "POST" and call[1].endswith("/git/refs") for call in self.service.calls), 2)
+
+    def test_default_branch_rejects_unconfirmed_login_without_guessing_from_assignee(self):
+        self.service.remote_issues[0]["assignees"] = [{"login": "Bob"}]
+        self.authenticated()
+        self.service._auth["login"] = None
+        original = self.service.snapshot()
+        self.service.calls.clear()
+        with self.assertRaisesRegex(GitHubError, "尚未確認.*GitHub 帳號"):
+            self.service.create_branch(8)
+        self.assertEqual(self.service.calls, [])
+        self.assertEqual(self.service.snapshot(), original)
+
+    def test_done_refuses_status_and_assignment_before_any_request(self):
+        self.authenticated()
+        original = self.service.snapshot()
+        self.service.calls.clear()
+        with self.assertRaisesRegex(GitHubError, "驗收.*PR 合併") as rejected:
+            self.service.update_issue(8, status="done", assignee="Bob", expected_updated_at="v1")
+        self.assertNotIn("部分操作可能已送出", str(rejected.exception))
+        self.assertEqual(self.service.calls, [])
+        self.assertEqual(self.service.snapshot(), original)
+        self.assertEqual(self.service.remote_issues[0]["state"], "open")
+        self.assertEqual(self.service.remote_issues[0]["assignees"], [])
+
+    def test_closed_issue_from_github_remains_displayed_as_done(self):
+        self.service.remote_issues[0]["state"] = "closed"
+        state = self.service.sync()
         self.assertEqual(state["issues"][0]["status"], "done")
-        self.assertEqual(state["issues"][0]["state"], "closed")
-        self.assertEqual(len(state["issues"][0]["branches"]), 1)
-        self.assertFalse(any(call[0] == "POST" and call[1].endswith("/git/refs") for call in self.service.calls))
+        self.assertTrue(all(call[0] == "GET" for call in self.service.calls))
 
     def test_create_branch_is_idempotent_and_never_checks_out_local_files(self):
         self.authenticated()

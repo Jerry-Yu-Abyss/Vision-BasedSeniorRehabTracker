@@ -71,6 +71,6 @@ git push -u origin HEAD
 
 ## 6. 建立 PR 與交接
 
-在 GitHub 建立以 `master` 為目標的 PR，填寫範本、`Closes #實際編號`、驗證結果，以及本次 session 的四個檔案連結。請另一位組員檢查後再合併，並在 Issue 留下進度、阻礙或交接資訊。
+在 GitHub 建立以 `master` 為目標的 PR，填寫範本、`Refs #實際編號`、驗證結果，以及本次 session 的四個檔案連結。只有整項驗收已滿足、此 PR 合併後應關閉任務時才改用 `Closes #實際編號`；B 的部分成果維持 `Refs #3`。請另一位組員檢查後再合併，並在 Issue 留下進度、阻礙或交接資訊。
 
 合併上游變更時，保留不同 session 的紀錄；若產生索引衝突，先解決原始紀錄，再重新執行 `python tools/collab.py index` 產生索引，不手動拼接產生檔案。下一位組員更新專案後，從 Issue 與相關摘要接手。

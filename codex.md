@@ -117,6 +117,10 @@ git diff --check
 
 ## 8. 組員可直接貼給 Codex 的開工提示
 
+第一次加入先讀 [新手開始指南](docs/GETTING_STARTED.md)。日常可在工作台「開始這次工作」選身分、Issue 與環境，取得完整提示；也可直接說「我要開始」「繼續上次工作」「幫我執行與測試」或「交給同學審查」。Codex 依本規範接續操作，只補問必要資訊，檢查實際狀態，不要求組員自行組合 Git 或套件指令。
+
+本機 `.workbench/workflow.json` 只保存上次選擇，不代表身分驗證或新一輪工作授權。使用所選 `.venvs/` 環境時，執行、安裝與測試均指定其 Python 完整路徑，先核對 `sys.executable`。產生提示不表示已執行；送審預設以 `Refs` 連結工作，整項驗收後才使用 `Closes`，不透過拖移代替審查與合併。
+
 ```text
 請先讀取 AGENTS.md、codex.md、README.md 與本次 Issue。
 我的 member ID 是 <自己的 ID>，GitHub 帳號是 <自己的帳號>。

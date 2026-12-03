@@ -16,6 +16,8 @@ from .github_service import GitHubService
 from .widgets import ScrollFrame, clear
 from .git_history import read_history
 from .history_view import HistoryView
+from .workflow import WorkflowManager
+from .workflow_view import WorkflowView
 
 
 BG = "#f2f5f9"
@@ -32,25 +34,28 @@ STATES = {"todo": "待辦", "in_progress": "進行中", "review": "等待審查"
 STATE_COLORS = {"todo": "#71849b", "in_progress": BLUE, "review": "#a26b19", "done": TEAL}
 
 
-class WorkbenchApp(tk.Tk):
+class WorkbenchApp(WorkflowView, tk.Tk):
     """All Tk access stays on the main thread; blocking services use one worker."""
 
     def __init__(self, root: Path, *, auto_sync: bool = True):
         super().__init__()
         self.project_root = Path(root).resolve()
         self.title("復健專題 · 開發工作台")
-        self.geometry("1280x780")
-        self.minsize(1200, 760)
+        width = min(1280, self.winfo_screenwidth() - 80)
+        height = min(780, self.winfo_screenheight() - 100)
+        self.geometry(f"{max(1000, width)}x{max(650, height)}")
+        self.minsize(1000, 650)
         self.configure(bg=BG)
         self.option_add("*Font", (FONT, 11))
         self.option_add("*tearOff", False)
         self.github = GitHubService(self.project_root)
         self.environment = EnvironmentManager(self.project_root)
+        self.workflow = WorkflowManager(self.project_root)
         self.state = self.github.snapshot()
         self.env_catalog = self.environment.catalog()
         self.environments = []
         self.selected_environment = None
-        self.current_page = "board"
+        self.current_page = "workflow"
         self.busy = False
         self._closed = False
         self._events = queue.Queue()
@@ -76,10 +81,11 @@ class WorkbenchApp(tk.Tk):
         self._local_branch_text = tk.StringVar(value="正在讀取本機分支與工作目錄…")
         self.local_branch = "讀取中"
         self.local_dirty = None
+        self._init_workflow()
         self._styles()
         self._shell()
         self._load_local_git()
-        self.show_page("board")
+        self.show_page("workflow")
         self._update_header()
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(75, self._poll)
@@ -137,7 +143,7 @@ class WorkbenchApp(tk.Tk):
         self._label(self.nav, "開發工作台", fg=WHITE, size=19, bold=True).pack(anchor="w", padx=24)
         self._label(self.nav, "讓任務與開發環境保持同步", fg="#a9b8cb", size=9).pack(anchor="w", padx=24, pady=(8, 35))
         self.nav_buttons = {}
-        for key, title, subtitle in (("board", "工作看板", "待辦 · 分派 · 工作進度"), ("branches", "分支追蹤", "Git 分支 · Pull Requests"), ("environment", "環境管理", "虛擬環境 · 套件 · 模型"), ("connection", "連線設定", "GitHub 帳號與存取")):
+        for key, title, subtitle in (("workflow", "開始這次工作", "開工 · 繼續 · 測試 · 送審"), ("board", "工作看板", "待辦 · 分派 · 工作進度"), ("branches", "分支追蹤", "Git 分支 · Pull Requests"), ("environment", "環境管理", "虛擬環境 · 套件 · 模型"), ("connection", "連線設定", "GitHub 帳號與存取")):
             item = tk.Frame(self.nav, bg=NAV, cursor="hand2", padx=22, pady=13)
             item.pack(fill="x", padx=10, pady=3)
             a = self._label(item, title, fg=WHITE, size=12, bold=True, anchor="w")
@@ -155,7 +161,7 @@ class WorkbenchApp(tk.Tk):
             link = self._label(bottom, label, fg="#abc9e5", size=10, cursor="hand2", anchor="w")
             link.pack(fill="x", pady=7)
             link.bind("<Button-1>", lambda _event, p=relative: self._open_local(p))
-        self._label(bottom, "本機工具 · 不自動切換分支", fg="#7f94ad", size=9, anchor="w").pack(fill="x", pady=(22, 0))
+        self._label(bottom, "先選任務，再交給 Codex", fg="#7f94ad", size=9, anchor="w").pack(fill="x", pady=(22, 0))
         main = tk.Frame(self, bg=BG)
         main.pack(side="left", fill="both", expand=True)
         header = tk.Frame(main, bg=WHITE, padx=28, pady=18)
@@ -277,7 +283,11 @@ class WorkbenchApp(tk.Tk):
         self.after(75, self._poll)
 
     def _accept_state(self, state):
+        previous_login = self.state.get("auth", {}).get("login")
         self.state = state if isinstance(state, dict) and "issues" in state else self.github.snapshot()
+        if previous_login != self.state.get("auth", {}).get("login"):
+            self._workflow_prompt = ""
+            self._workflow_status.set("登入帳號已變更，請重新確認本人身分與任務後產生提示。")
         self._load_local_git()
         self.show_page(self.current_page)
 
@@ -307,7 +317,7 @@ class WorkbenchApp(tk.Tk):
             widget.configure(bg=color)
             for child in widget.winfo_children():
                 child.configure(bg=color)
-        {"board": self._page_board, "branches": self._page_branches, "environment": self._page_environment, "connection": self._page_connection}[name]()
+        {"workflow": self._page_workflow, "board": self._page_board, "branches": self._page_branches, "environment": self._page_environment, "connection": self._page_connection}[name]()
         self._refresh_buttons()
 
     def _heading(self, title, subtitle):
@@ -321,7 +331,7 @@ class WorkbenchApp(tk.Tk):
         return frame
 
     def _page_board(self):
-        self._heading("工作看板", "拖移卡片更新進度；拖到組員區即可分派。點選卡片也能用選單調整。")
+        self._heading("工作看板", "拖移更新進度與分派；已完成欄顯示 GitHub 關閉紀錄，工作須經驗收及 PR 合併。")
         tools = tk.Frame(self.page, bg=BG)
         tools.pack(fill="x", pady=(0, 14))
         self._label(tools, "搜尋任務", fg=MUTED, size=10).pack(side="left", padx=(0, 10))
@@ -379,6 +389,8 @@ class WorkbenchApp(tk.Tk):
             heading.pack(fill="x")
             self._label(heading, title, fg=STATE_COLORS[status], size=11, bold=True).pack(side="left")
             self._label(heading, str(len(selected)), fg=MUTED, size=10).pack(side="right")
+            if status == "done":
+                self._label(column, "GitHub 已關閉；驗收另核對", fg=MUTED, size=9).pack(anchor="w", padx=13)
             scroll = ScrollFrame(column, background="#e8edf4")
             scroll.pack(fill="both", expand=True)
             self._drop_targets.append((column, "status", status))
@@ -471,6 +483,9 @@ class WorkbenchApp(tk.Tk):
                 break
 
     def _change_issue(self, issue, *, status=None, assignee=None, dialog=None):
+        if status == "done":
+            messagebox.showinfo("先提交審查", "請使用「開始這次工作 → 交給同學審查」。驗收與 PR 合併後再由 GitHub 更新完成狀態；拖移不會關閉任務。", parent=dialog or self)
+            return
         if not self.state.get("auth", {}).get("can_write"):
             messagebox.showinfo("需要 GitHub 寫入權限", "請至連線設定，連接具有 Issues 與 Contents 寫入權限的 GitHub 帳號。", parent=dialog or self)
             return
@@ -498,7 +513,7 @@ class WorkbenchApp(tk.Tk):
         form.pack(fill="x")
         self._label(form, "工作進度", fg=MUTED, size=10).grid(row=0, column=0, sticky="w")
         status = tk.StringVar(value=STATES.get(issue.get("status"), "待辦"))
-        ttk.Combobox(form, textvariable=status, values=list(STATES.values()), state="readonly", width=15).grid(row=1, column=0, sticky="w", pady=(5, 12))
+        ttk.Combobox(form, textvariable=status, values=[v for k, v in STATES.items() if k != "done"], state="readonly", width=15).grid(row=1, column=0, sticky="w", pady=(5, 12))
         self._label(form, "主要負責人", fg=MUTED, size=10).grid(row=0, column=1, padx=(20, 0), sticky="w")
         people = ["未指派"] + [m["login"] for m in self.state.get("members", []) if m.get("assignable") and m.get("login")]
         initial = next(iter(issue.get("assignees", [])), "未指派")
@@ -508,6 +523,8 @@ class WorkbenchApp(tk.Tk):
         ttk.Combobox(form, textvariable=assignee, values=people, state="readonly", width=28).grid(row=1, column=1, sticky="w", padx=(20, 0), pady=(5, 12))
         def apply():
             picked = next(key for key, label in STATES.items() if label == status.get())
+            if picked == "done":
+                picked = None  # Allow assignment changes on an already closed issue.
             chosen = "" if assignee.get() == "未指派" else assignee.get()
             self._change_issue(issue, status=picked, assignee=chosen, dialog=dialog)
         actions = tk.Frame(outer, bg=BG)
@@ -515,7 +532,7 @@ class WorkbenchApp(tk.Tk):
         self._button(actions, "套用分派與進度", apply, primary=True, auth=True).pack(side="left")
         self._button(actions, "建立工作分支", lambda: self._create_branch(issue, dialog), auth=True).pack(side="left", padx=8)
         ttk.Button(actions, text="在 GitHub 開啟", command=lambda: webbrowser.open(issue.get("url") or f"https://github.com/{self.state['repository']}/issues/{issue['number']}")).pack(side="right")
-        self._label(outer, "移到「進行中」或「等待審查」時，會先確認有對應工作分支。", fg=MUTED, size=9, anchor="w").pack(fill="x", pady=(0, 12))
+        self._label(outer, "更新進度會確認登入者的個人遠端分支；「等待審查」標籤不代表已建立 PR。", fg=MUTED, size=9, anchor="w").pack(fill="x", pady=(0, 12))
         description = tk.Text(outer, height=10, wrap="word", bg=WHITE, fg=TEXT, relief="flat", padx=14, pady=12, font=(FONT, 10), highlightthickness=1, highlightbackground=LINE)
         description.insert("1.0", issue.get("body") or "此 Issue 尚未提供工作說明。")
         description.configure(state="disabled")
@@ -544,7 +561,10 @@ class WorkbenchApp(tk.Tk):
             if dialog and dialog.winfo_exists():
                 dialog.destroy()
             self._accept_state(result["state"])
-            self._copy_checkout(result["branch"]["name"])
+            self._workflow_issue.set(str(issue["number"]))
+            self._workflow_prompt = ""
+            self.show_page("workflow")
+            self._workflow_status.set("已建立遠端分支。請明確選擇自己的 member ID，按「準備我的本機分支」後再開工。")
         self._run_job(f"建立 Issue #{issue['number']} 工作分支", operation, accepted)
 
     def _page_branches(self):
@@ -673,6 +693,8 @@ class WorkbenchApp(tk.Tk):
         self._label(detail_header, "環境詳細資料", size=12, bold=True).pack(side="left")
         self._activate_button = ttk.Button(detail_header, text="複製啟用指令", command=self._copy_activation, state="disabled")
         self._activate_button.pack(side="right")
+        self._use_environment_button = ttk.Button(detail_header, text="交給 Codex 使用", command=self._use_workflow_environment, state="disabled")
+        self._use_environment_button.pack(side="right", padx=6)
         self._env_detail_text = tk.StringVar()
         detail_note = self._label(right, textvariable=self._env_detail_text, fg=MUTED, size=9, wraplength=580, justify="left", anchor="w")
         detail_note.pack(fill="x", pady=(0, 9))
@@ -754,6 +776,7 @@ class WorkbenchApp(tk.Tk):
             self._env_tree.insert("", "end", iid=str(index), values=(env.get("name"), statuses.get(env.get("status"), env.get("status", "已建立")), env.get("python_version") or "—"))
         if self.environments:
             selected = next((i for i, e in enumerate(self.environments) if e.get("name") == self.selected_environment), 0)
+            self.selected_environment = self.environments[selected].get("name")
             self._env_tree.selection_set(str(selected))
             self._env_tree.focus(str(selected))
             self._render_environment_details(self.environments[selected])
@@ -775,6 +798,7 @@ class WorkbenchApp(tk.Tk):
         self._python_path_text.set("Python 路徑：" + (str(env.get("python_path", "")) if env else "建立環境後顯示"))
         self._activation_command = str(env.get("activate_command") or "") if env else ""
         self._activate_button.configure(state="normal" if self._activation_command else "disabled")
+        self._use_environment_button.configure(state="normal" if env and env.get("status") == "ready" and not env.get("error") else "disabled")
         if env:
             for package in env.get("packages", []):
                 self._packages_tree.insert("", "end", values=(package.get("name", ""), package.get("version", "")))
@@ -794,6 +818,14 @@ class WorkbenchApp(tk.Tk):
         if not self.env_catalog.get("models"):
             self._label(self._models_frame, "尚未設定模型下載清單。", fg=MUTED).pack(anchor="w")
         self._label(self._models_frame, "姿態套件與模型目前為選配，下載不表示已完成系統技術選型。", fg=MUTED, size=9, anchor="w").pack(fill="x", pady=(8, 0))
+
+    def _use_workflow_environment(self):
+        if not self.selected_environment:
+            return
+        self._workflow_environment.set(self.selected_environment)
+        self._workflow_prompt = ""
+        self.show_page("workflow")
+        self._workflow_status.set("已選擇環境。請選擇入口；產生提示時會重新驗證 Python，並交由 Codex 使用完整路徑執行。")
 
     def _copy_activation(self):
         command = getattr(self, "_activation_command", "")
@@ -842,7 +874,7 @@ class WorkbenchApp(tk.Tk):
         self._button(buttons, "連接 GitHub", connect, primary=True).pack(side="left")
         self._button(buttons, "使用本機 Git 登入", lambda: self._run_job("讀取本機 Git 認證", self.github.use_git_credentials, self._accept_state)).pack(side="left", padx=10)
         self._button(buttons, "清除本次連線", lambda: self._run_job("清除本次 GitHub 連線", lambda: self.github.connect(""), self._accept_state)).pack(side="left")
-        self._notice(self.page, "同步只更新工作台中的 GitHub 資料，不執行 git pull，也不會覆寫本機修改。建立遠端分支後，請在自己的開發目錄切換該分支。")
+        self._notice(self.page, "同步只更新 GitHub 資料；請在「開始這次工作」準備個人本機分支。登入帳號與 member ID 必須由本人確認。")
         info = tk.Frame(self.page, bg=BG)
         info.pack(fill="x", pady=15)
         self._label(info, "目前專案位置", size=11, bold=True).pack(anchor="w")

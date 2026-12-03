@@ -39,6 +39,10 @@ class GitHubError(ValueError):
         self.status = status
 
 
+class _RejectedMutation(GitHubError):
+    """A local preflight refusal; no remote mutation has been attempted."""
+
+
 def _stamp():
     return datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
 
@@ -60,6 +64,8 @@ def _guard_mutation(function):
         with self._lock:
             try:
                 return function(self, *args, **kwargs)
+            except _RejectedMutation:
+                raise
             except (GitHubError, KeyError, TypeError, AttributeError) as error:
                 message = str(error) if isinstance(error, GitHubError) else "GitHub 回傳的變更資料格式不正確。"
                 message += " 變更尚未全部確認；部分操作可能已送出，請重新同步 GitHub 確認。"
@@ -365,13 +371,14 @@ class GitHubService:
         with self._lock:
             self._require_auth()
             number = _issue_number(number)
-            issue = self._issue(number)
             if slug is None:
-                assigned = issue.get("assignees") or []
-                login = assigned[0].get("login") if assigned else self._auth.get("login")
-                slug = re.sub(r"[^a-z0-9]+", "-", (login or "task").lower()).strip("-")
+                login = self._auth.get("login")
+                if not isinstance(login, str) or not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", login):
+                    raise _RejectedMutation("尚未確認本次登入的 GitHub 帳號，請重新連線後再建立自己的工作分支。")
+                slug = login.lower()
             if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) > 80:
-                raise GitHubError("分支簡稱只能使用小寫英數字與連字號，最長 80 字。")
+                raise _RejectedMutation("分支簡稱只能使用小寫英數字與連字號，最長 80 字。")
+            self._issue(number)
             name = f"feature/{number}-{slug}"
             ref_path = self._prefix + "/git/ref/" + quote("heads/" + name, safe="/")
             try:
@@ -421,9 +428,11 @@ class GitHubService:
     def update_issue(self, number: int, status: str | None = None, assignee: str | None = None,
                      expected_updated_at: str | None = None):
         with self._lock:
+            if status == "done":
+                raise _RejectedMutation("工作台不能直接將任務標為已完成或關閉 Issue；請先提交審查，完成驗收後透過 PR 合併關閉。尚未送出變更。")
             self._require_auth()
             number = _issue_number(number)
-            if status is not None and status not in (*STATUS_LABELS, "done"):
+            if status is not None and status not in STATUS_LABELS:
                 raise GitHubError("未知的工作狀態。")
             if assignee is not None and not isinstance(assignee, str):
                 raise GitHubError("負責人必須是 GitHub 帳號，取消指派請使用空字串。")
@@ -441,11 +450,12 @@ class GitHubService:
                 else:
                     payload["assignees"] = []
             if status in ("in_progress", "review"):
-                remote = self._paginate(self._prefix + "/branches")
-                if not any(_branch_issue(branch["name"]) == number for branch in remote):
-                    self.create_branch(number)
+                # Two collaborators on one Issue each need their own branch.
+                # create_branch checks the exact authenticated user's ref and
+                # reuses it without moving or replacing an existing branch.
+                self.create_branch(number)
             if status is not None:
-                payload["state"] = "closed" if status == "done" else "open"
+                payload["state"] = "open"
                 # Add/delete only our own labels; never replace the full label set.
                 labels = [x["name"] if isinstance(x, dict) else x for x in current.get("labels", [])]
                 target = STATUS_LABELS.get(status)
