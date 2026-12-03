@@ -2,6 +2,8 @@
 
 每項工作使用 GitHub Issue 分工，修改透過 Pull Request（PR）合併到 `master`。完整步驟與紀錄規格見 [協作指南](docs/collaboration/README.md)。
 
+使用個人 Codex 前，先讀 [codex.md 開發規範](codex.md)。人工 commit 標題與正文使用繁體中文，格式為「類型：具體變更摘要（#Issue編號）」；GitHub 自動 merge 訊息可保留系統格式。
+
 ## 1. 選擇工作
 
 從 [Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) 選擇或建立任務，確認目標、驗收條件與實際負責人。尚無組員名單的工作保持未指派，等待認領。任務進度集中更新在 Issue，不另維護一份任務狀態表。
@@ -20,7 +22,7 @@ git switch -c feature/1-collaboration
 
 ## 3. 讓 Codex 讀取交接並建立紀錄
 
-請 Codex 先讀取根目錄 `AGENTS.md`、本次 Issue、相關摘要與程式現況。可以先查主題脈絡：
+請 Codex 先讀取根目錄 `AGENTS.md`、`codex.md`、本次 Issue、相關摘要與程式現況。可以先查主題脈絡：
 
 ```powershell
 python tools/collab.py context --topic collaboration
@@ -61,9 +63,11 @@ git status
 
 ```powershell
 git add -- 本次修改的檔案路徑
-git commit -m "說明本次完成的工作"
+git commit -m "文件：補充協作操作說明（#1）" -m "Refs #1"
 git push -u origin HEAD
 ```
+
+上述提交訊息只是範例，需換成自己的實際變更與 Issue；英文路徑及 `Refs` 關鍵字可保留原名。複雜修改另寫中文原因與驗證正文。
 
 ## 6. 建立 PR 與交接
 

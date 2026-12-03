@@ -17,6 +17,7 @@
 
 | 需求 | 專案入口 |
 | --- | --- |
+| 個人 Codex 開發規範與中文 commit 格式 | [codex.md](codex.md) |
 | 組員名單與對話人員分類 | [team.json](docs/collaboration/team.json)；每份紀錄明列操作者與參與者 |
 | 對話框標題與主題分類 | [topics.json](docs/collaboration/topics.json)；標題可用中文，主題使用固定代碼 |
 | 實際人機對話、摘要與前後交接 | [對話索引](docs/ai/INDEX.md) |
@@ -35,7 +36,7 @@
 4. 使用下面的提示開始；完成後把交接紀錄與修改一起送 PR。
 
 ```text
-請先讀 AGENTS.md、README.md 和 docs/ai/INDEX.md。
+請先讀 AGENTS.md、codex.md、README.md 和 docs/ai/INDEX.md。
 我是 <team.json 中自己的 member ID>，要處理 Issue #<編號>。
 請讀這個 Issue 與相關摘要，確認程式現況，告訴我接續哪個 session，
 並依協作手冊保存本次實際可見對話、決策、驗證和下一步。
