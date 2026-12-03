@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T153337-cda1b2592f57",
+  "title": "建立個人 Codex 規範與中文提交慣例",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T15:33:37+08:00",
+  "finished_at": "2026-12-03T15:33:37+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    12
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261202T171629-f034648b8fb9"
+  ],
+  "base_commit": "28ce47d87236736045d6242ca22e00254638bcd2",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T15:33:37+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
