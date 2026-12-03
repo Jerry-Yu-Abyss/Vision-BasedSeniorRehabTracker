@@ -15,7 +15,9 @@ class WorkflowSelectionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="workflow 選擇 ")
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        # Windows CI may expose TEMP through an 8.3 alias (RUNNER~1).
+        # The manager resolves its root; compare the same canonical directory.
+        self.root = Path(temporary.name).resolve()
         (self.root / "docs/collaboration").mkdir(parents=True)
         (self.root / "docs/collaboration/team.json").write_text(json.dumps({"members": [
             {"id": "alice", "github": "Alice", "display_name": "Alice"},
