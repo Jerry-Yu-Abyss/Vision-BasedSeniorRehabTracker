@@ -26,7 +26,9 @@
 | 首次設定、保存對話與操作範例 | [協作手冊](docs/collaboration/README.md) |
 | 分支、提交與 Code Review | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa；正式分工與期末繳交日期尚未確定。Issues 先建立待認領的候選工作；技術及範圍由需求工作確認後再開發。
+目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa；各工作席位的人選與期末繳交日期尚未確定。Issues 已依三個工作包整理為待認領任務；技術與 MVP 細節由情境研究確認。
+
+核心工作依 [三工作包分工](docs/collaboration/TASKS.md)：A 情境研究／輔助設計／成功準則（1 人）、B 視覺捕捉／輸出介面（2 人）、C 模型串接 GUI／UI／UX（1 人）。團隊共四人，第四位的 GitHub 帳號待補；各席人選與期限待確認。B 包以 #3、#4 各一張任務卡追蹤，支援任務共同完成。
 
 ## 組員開始工作的方式
 
