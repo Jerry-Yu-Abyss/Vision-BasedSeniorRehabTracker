@@ -28,7 +28,9 @@ Closes #請填寫實際的 Issue 編號
 - 可閱讀對話：`docs/ai/sessions/<date>/<member>/<topic>/<id>/transcript.md`
 - 交接摘要：`docs/ai/sessions/<date>/<member>/<topic>/<id>/summary.md`
 
-擷取範圍與缺漏：請說明是否僅保存部分可見訊息；摘要不能取代逐字訊息。
+擷取範圍與缺漏：請列出全部相關 session 的起訖、銜接、complete／partial、缺漏原因與補交方式；應涵蓋本專案相關的全部使用者／Codex 可見文字訊息，包含進度與結尾回覆。摘要不能取代逐字訊息，必要刪節須說明。
+
+AI 查核只讀必要摘要及限定檔案的 commit，不自行載入或搜尋 messages.json／transcript.md；原文完整性由組員核對，或由使用者明確指定片段查核。
 
 下一位接手者應先處理：
 
@@ -36,7 +38,8 @@ Closes #請填寫實際的 Issue 編號
 
 - [ ] 修改符合對應 Issue 的驗收條件；未完成部分已說明。
 - [ ] 已依 `codex.md` 使用中文人工 commit 訊息，並確認提交者為實際操作者。
-- [ ] 已保存實際使用者／Codex 可見訊息，並完成交接摘要。
+- [ ] 已核對並保存全部專案相關使用者／Codex 可見文字訊息及交接摘要，隨本分支推送 GitHub；缺漏／刪節已標 partial 並說明補交方式。
+- [ ] AI 未自行翻閱或搜尋歷史逐字稿；改動歷程以限定檔案的 Git commit 查核。
 - [ ] 已執行 `python tools/collab.py index` 與 `python tools/collab.py validate`。
 - [ ] 已填寫適合本次修改的驗證結果，或說明未執行原因。
 - [ ] 提交的內容已移除帳密、token 與不應上傳的個人資料。

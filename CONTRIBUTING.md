@@ -22,10 +22,10 @@ git switch -c feature/1-collaboration
 
 ## 3. 讓 Codex 讀取交接並建立紀錄
 
-請 Codex 先讀取根目錄 `AGENTS.md`、`codex.md`、本次 Issue、相關摘要與程式現況。可以先查主題脈絡：
+請 Codex 先讀取根目錄 `AGENTS.md`、`codex.md`、本次 Issue、必要的相關精簡摘要與程式現況。禁止自行讀取或搜尋歷史 `messages.json`／`transcript.md`；改動歷程直接查限定檔案的 Git commit，不自動展開父 session。可以先查主題脈絡：
 
 ```powershell
-python tools/collab.py context --topic collaboration
+python tools/collab.py context --topic collaboration --limit 3
 python tools/collab.py new --member jerry-yu-abyss --topic collaboration --title "建立協作流程" --issue 1
 ```
 
@@ -33,22 +33,22 @@ python tools/collab.py new --member jerry-yu-abyss --topic collaboration --title
 
 ## 4. 保存實際對話與摘要
 
-把本次實際的使用者與 Codex 可見訊息依序存成 UTF-8 文字檔，再逐則加入紀錄。以下的 `SESSION_ID` 與檔案路徑都必須替換：
+每位組員須完整保存本專案相關的全部使用者與 Codex 可見文字訊息，包含問答、進度及結尾回覆；依原文順序存成 UTF-8 檔，再匯入或逐則加入紀錄。以下的 `SESSION_ID` 與檔案路徑都必須替換：
 
 ```powershell
 python tools/collab.py append SESSION_ID --role user --file user-message.txt
 python tools/collab.py append SESSION_ID --role assistant --file assistant-message.txt
 ```
 
-對話保存在 `docs/ai/sessions/<date>/<member>/<topic>/<id>/`，包含 `session.json`、`messages.json`、`transcript.md`、`summary.md`。只加入實際取得的訊息，不用摘要重建逐字稿；預設是部分可見訊息，缺漏須如實記錄。
+對話保存在 `docs/ai/sessions/<date>/<member>/<topic>/<id>/`，包含 `session.json`、`messages.json`、`transcript.md`、`summary.md`，須與修改一起提交推送 GitHub。只加入實際取得的訊息，不用摘要重建逐字稿；缺漏及必要刪節維持 partial、列出範圍與補交方式，不能因規範要求完整就將節錄改標 complete。
 
 在 `summary.md` 寫下完成事項、決策、修改檔案、實際驗證、阻礙與下一步。也可先準備 UTF-8 摘要檔再結束：
 
 ```powershell
-python tools/collab.py finish SESSION_ID --summary-file handoff.txt
+python tools/collab.py finish SESSION_ID --summary-file handoff.txt --scope all-visible-text-messages --completeness complete
 ```
 
-若已直接編輯 session 的 `summary.md`，使用 `python tools/collab.py finish SESSION_ID`。結束前必須保存實際人機訊息；摘要不能代替對話。
+上例僅限本人已核對全部可見文字且無刪節。若已直接編輯 session 的 `summary.md`，可省略 `--summary-file`；有缺漏時使用 `--completeness partial` 並在摘要列出補交方式，有刪節時加 `--redaction "原因"`。封存只涵蓋已匯入的範圍，之後的可見回覆另建 `--parent` session 補交；完整操作見協作手冊。摘要不能代替對話，ready 也不等於完整保存。
 
 ## 5. 驗證並提交
 
