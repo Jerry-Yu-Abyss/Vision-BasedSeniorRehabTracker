@@ -6,6 +6,8 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | unidentified | collaboration | [只保留 ABC 三項工作並移除其他任務](sessions/2026-12-03/unidentified/collaboration/20261203T190459-f82030b301af/summary.md) | ready | partial | #3 |
+| 2026-12-03 | unidentified | collaboration | [重整三工作包與四人席位分工](sessions/2026-12-03/unidentified/collaboration/20261203T184920-ec9681743fae/summary.md) | ready | partial | #14 |
 | 2026-12-03 | unidentified | collaboration | [解決 PR11 與主線對話索引衝突](sessions/2026-12-03/unidentified/collaboration/20261203T155805-f7182a414f9d/summary.md) | ready | partial | #10 |
 | 2026-12-03 | unidentified | collaboration | [建立個人 Codex 規範與中文提交慣例](sessions/2026-12-03/unidentified/collaboration/20261203T153337-cda1b2592f57/summary.md) | ready | partial | #12 |
 | 2026-12-03 | unidentified | ui | [新增主線與分支的 Git 提交圖](sessions/2026-12-03/unidentified/ui/20261203T141858-6c077c19552c/summary.md) | ready | partial | #10 |

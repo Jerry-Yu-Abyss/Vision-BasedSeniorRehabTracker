@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T184920-ec9681743fae",
+  "title": "重整三工作包與四人席位分工",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T18:49:20+08:00",
+  "finished_at": "2026-12-03T18:49:20+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    14
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T153337-cda1b2592f57"
+  ],
+  "base_commit": "81411c31a5374c490cc77cc7dda1e7271dbc190f",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T18:49:20+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

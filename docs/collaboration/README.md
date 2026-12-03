@@ -100,7 +100,7 @@ python tools/collab.py finish <SESSION_ID> --scope all-visible-text-messages --c
 
 ## 工作分配與 GitHub 追蹤
 
-[Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) 是任務的單一狀態來源。工作範圍草案見 [初始工作入口](TASKS.md)，不另維護一份人工進度表。
+[Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) 是任務的單一狀態來源。工作範圍見 [三工作包分工](TASKS.md)，不另維護一份人工進度表。
 
 - 待認領：Issue 保持 Open，尚無 Assignee。
 - 進行中：設定一名主要 Assignee，留言寫下預計範圍與工作分支。其他參與者寫在描述或 PR。
