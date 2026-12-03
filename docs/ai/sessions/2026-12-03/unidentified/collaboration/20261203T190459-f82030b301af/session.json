@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T190459-f82030b301af",
+  "title": "只保留 ABC 三項工作並移除其他任務",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T19:04:59+08:00",
+  "finished_at": "2026-12-03T19:04:59+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    3
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T184920-ec9681743fae"
+  ],
+  "base_commit": "62a572ba4acacc495c39802b92e3817a2f38a70e",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T19:04:59+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
