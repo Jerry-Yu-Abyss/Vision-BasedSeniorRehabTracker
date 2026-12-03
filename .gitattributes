@@ -1,1 +1,4 @@
 *.cmd text eol=crlf
+
+# 逐字稿保留原文的行末空白；一般程式與文件仍執行原有空白檢查。
+docs/ai/sessions/**/transcript.md whitespace=-blank-at-eol

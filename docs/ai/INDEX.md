@@ -7,6 +7,12 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | jerry-yu-abyss | testing | [修正 Windows CI 工作導引路徑比對](sessions/2026-12-03/jerry-yu-abyss/testing/20261203T212805-1e88bbac2e6d/summary.md) | ready | partial | 無 |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [保留逐字稿原文空白並準備合併](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T212548-335cdadde477/summary.md) | ready | partial | 無 |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [更新新手 README 並提交合併工作台改善](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T212318-0c3fa458d840/summary.md) | ready | partial | 無 |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [補存新手視角評估的結尾回覆](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T211751-88d634889d1e/summary.md) | ready | partial | 無 |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [改善自然語言工作導引與個人開發流程](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T210546-37a53df9f61c/summary.md) | ready | partial | 無 |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [從自然語言開發新手視角檢視協作系統](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T205435-2313426f466d/summary.md) | ready | partial | 無 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [查核 PR18 的受保護分支合併阻擋原因](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T202511-de39d99b82e5/summary.md) | ready | partial | #17 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [完整保存專案對話並限制 AI 查閱逐字稿](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T201035-5f9de9fd0537/summary.md) | ready | complete | #17 |
 | 2026-12-03 | unidentified | collaboration | [完整保留 ABC 工作項目原文名稱](sessions/2026-12-03/unidentified/collaboration/20261203T191409-c48c5997e5de/summary.md) | ready | partial | #3 |

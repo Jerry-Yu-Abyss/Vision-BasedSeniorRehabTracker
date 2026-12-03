@@ -58,9 +58,14 @@ class WorkbenchGuiTests(unittest.TestCase):
         self.environment = mock.Mock()
         self.environment.catalog.side_effect = lambda: deepcopy(self.catalog)
         self.environment.list_environments.return_value = [deepcopy(self.base_env)]
+        self.workflow = mock.Mock()
+        self.workflow.load_selection.return_value = {}
+        self.workflow.members.return_value = [{"id": "alice", "github": "alice"}, {"id": "bob", "github": "bob"}]
+        self.workflow.build_prompt.return_value = "這是給 Codex 的實際工作提示"
         for patcher in (
             mock.patch("devworkbench.gui.GitHubService", return_value=self.github),
             mock.patch("devworkbench.gui.EnvironmentManager", return_value=self.environment),
+            mock.patch("devworkbench.gui.WorkflowManager", return_value=self.workflow),
             mock.patch.object(WorkbenchApp, "_load_local_git"),
             mock.patch("devworkbench.gui.read_history", return_value={"commits": [], "warning": None}),
             mock.patch("devworkbench.gui.messagebox.showerror"),
@@ -96,8 +101,10 @@ class WorkbenchGuiTests(unittest.TestCase):
             time.sleep(0.005)
         self.assertFalse(self.app.busy, "The background operation did not reach its main-thread completion handler")
 
-    def test_four_pages_build_and_switch_without_service_writes(self):
-        for page in ("board", "branches", "environment", "connection", "board"):
+    def test_five_pages_build_and_switch_without_service_writes(self):
+        self.assertEqual(self.app.current_page, "workflow")
+        self.assertEqual(self.app._workflow_member.get(), "")
+        for page in ("workflow", "board", "branches", "environment", "connection", "workflow"):
             with self.subTest(page=page):
                 self.app.show_page(page)
                 self.app.update_idletasks()
@@ -107,6 +114,95 @@ class WorkbenchGuiTests(unittest.TestCase):
         self.github.update_issue.assert_not_called()
         self.github.create_branch.assert_not_called()
         self.environment.setup.assert_not_called()
+        self.workflow.prepare_local_branch.assert_not_called()
+
+    def test_done_drop_never_writes_issue_and_explains_review(self):
+        with mock.patch("devworkbench.gui.messagebox.showinfo") as info:
+            self.app._change_issue(self.issue, status="done")
+        self.github.update_issue.assert_not_called()
+        self.assertIn("PR", info.call_args.args[1])
+
+    def test_prompt_requires_explicit_identity_and_rejects_login_mismatch(self):
+        self.app._workflow_issue.set("8")
+        self.app._generate_workflow_prompt("start")
+        self.workflow.build_prompt.assert_not_called()
+        self.app._workflow_member.set("bob")
+        self.app._generate_workflow_prompt("start")
+        self.workflow.build_prompt.assert_not_called()
+        self.app._workflow_member.set("alice")
+        self.app._generate_workflow_prompt("start")
+        self.pump_until_idle()
+        self.workflow.build_prompt.assert_called_once_with("start", "alice", 8, None)
+        self.assertEqual(self.app._workflow_prompt, "這是給 Codex 的實際工作提示")
+        self.app._workflow_issue.set("3")
+        self.app._workflow_selection_changed()
+        self.assertEqual(self.app._workflow_prompt, "")
+        self.assertTrue(self.app._copy_workflow_button.instate(["disabled"]))
+
+    def test_changing_task_during_prompt_generation_discards_outdated_result(self):
+        self.app._workflow_member.set("alice")
+        self.app._workflow_issue.set("8")
+        entered, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+        def generate(*args):
+            entered.set()
+            release.wait(2)
+            return "舊任務提示"
+        self.workflow.build_prompt.side_effect = generate
+        self.app._generate_workflow_prompt("review")
+        self.assertTrue(entered.wait(1))
+        self.app._workflow_issue.set("3")
+        self.app._workflow_selection_changed()
+        release.set()
+        self.pump_until_idle()
+        self.assertEqual(self.app._workflow_prompt, "")
+
+    def test_environment_handoff_uses_selected_environment_without_terminal(self):
+        self.app.show_page("environment")
+        self.app._accept_environments({"environments": [deepcopy(self.base_env)], "catalog": deepcopy(self.catalog)})
+        self.app._use_workflow_environment()
+        self.assertEqual(self.app.current_page, "workflow")
+        self.assertEqual(self.app._workflow_environment.get(), "base")
+        self.app._workflow_member.set("alice")
+        self.app._workflow_issue.set("8")
+        self.app._generate_workflow_prompt("test")
+        self.pump_until_idle()
+        self.workflow.build_prompt.assert_called_once_with("test", "alice", 8, "base")
+
+    def test_login_change_invalidates_old_prompt_and_copy_rechecks_identity(self):
+        self.app._workflow_member.set("alice")
+        self.app._workflow_issue.set("8")
+        self.app._generate_workflow_prompt("start")
+        self.pump_until_idle()
+        changed = deepcopy(self.state)
+        changed["auth"]["login"] = "bob"
+        self.app._accept_state(changed)
+        self.assertEqual(self.app._workflow_prompt, "")
+        self.assertTrue(self.app._copy_workflow_button.instate(["disabled"]))
+        self.app._workflow_prompt = "Alice 的舊提示"
+        with mock.patch.object(self.app, "clipboard_append") as append:
+            self.app._copy_workflow_prompt()
+        append.assert_not_called()
+        self.assertEqual(self.app._workflow_prompt, "")
+
+    def test_branch_preparation_reports_original_task_if_selection_changed(self):
+        self.app._workflow_member.set("alice")
+        self.app._workflow_issue.set("8")
+        entered, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+        def prepare(*args):
+            entered.set()
+            release.wait(2)
+            return {"branch": "feature/8-alice", "dirty": False, "upload_status": "not_pushed"}
+        self.workflow.prepare_local_branch.side_effect = prepare
+        self.app._prepare_workflow()
+        self.assertTrue(entered.wait(1))
+        self.app._workflow_issue.set("3")
+        self.app._workflow_selection_changed()
+        release.set()
+        self.pump_until_idle()
+        self.assertIn("Issue #8", self.app._workflow_status.get())
+        self.assertIn("請重新準備", self.app._workflow_status.get())
 
     def test_commit_graph_shows_refs_merge_connections_and_selection_details(self):
         self.app._history_data = {'commits': [

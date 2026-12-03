@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T212805-1e88bbac2e6d",
+  "title": "修正 Windows CI 工作導引路徑比對",
+  "member": "jerry-yu-abyss",
+  "participants": [
+    "jerry-yu-abyss"
+  ],
+  "topic": "testing",
+  "started_at": "2026-12-03T21:28:05+08:00",
+  "finished_at": "2026-12-03T21:29:20+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [],
+  "pull_requests": [],
+  "parents": [
+    "20261203T212548-335cdadde477"
+  ],
+  "base_commit": "d0207b169349e92e796091af190ce686c3a37676",
+  "capture": {
+    "source": "visible-message-export",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T21:28:53+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
