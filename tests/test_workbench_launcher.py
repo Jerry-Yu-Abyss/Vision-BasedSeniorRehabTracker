@@ -24,6 +24,9 @@ class WorkbenchLauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="workbench 啟動測試 ") as temporary:
             target = Path(temporary) / "專案 folder"
             target.mkdir()
+            # The launcher returns canonical paths, including expansion of
+            # Windows runner TEMP aliases such as RUNNER~1.
+            target = target.resolve()
             shutil.copyfile(ROOT / "start_workbench.cmd", target / "start_workbench.cmd")
             shutil.copytree(ROOT / "devworkbench", target / "devworkbench",
                             ignore=shutil.ignore_patterns("__pycache__"))

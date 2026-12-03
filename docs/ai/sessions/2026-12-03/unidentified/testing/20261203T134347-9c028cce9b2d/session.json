@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T134347-9c028cce9b2d",
+  "title": "修正 PR9 Windows CI 短路徑比較",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "testing",
+  "started_at": "2026-12-03T13:43:47+08:00",
+  "finished_at": "2026-12-03T13:43:48+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    8
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T031400-e87c1e5dcc13"
+  ],
+  "base_commit": "cc3131ac181107e5299f3b9766bebd100400da9f",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T13:43:47+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

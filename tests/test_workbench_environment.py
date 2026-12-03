@@ -26,7 +26,9 @@ class EnvironmentManagerTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        # Windows runner TEMP may contain an 8.3 alias (RUNNER~1).
+        # Match the canonical root used by EnvironmentManager.
+        self.root = Path(temp.name).resolve()
         (self.root / "config").mkdir()
         self.manifest_path = self.root / "config" / "environments.json"
         self.manifest_path.write_bytes((REPOSITORY / "config" / "environments.json").read_bytes())
@@ -77,6 +79,17 @@ class EnvironmentManagerTests(unittest.TestCase):
         self.assertFalse(result["models"][0]["downloaded"])
         self.assertFalse(result["models"][0]["verified"])
         self.assertEqual(self.manager.list_environments(), [])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows 8.3 path aliases")
+    def test_windows_short_root_refers_to_the_same_managed_directory(self):
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = ctypes.windll.kernel32.GetShortPathNameW(str(self.root), buffer, len(buffer))
+        if not length or length >= len(buffer) or buffer.value == str(self.root):
+            self.skipTest("8.3 aliases are unavailable on this volume")
+        manager = EnvironmentManager(Path(buffer.value))
+        self.assertEqual(manager.root, self.root)
+        self.assertEqual(manager.catalog()["environments_path"], str(self.root / ".venvs"))
 
     def test_base_setup_is_isolated_and_exports_packages(self):
         logs = []
