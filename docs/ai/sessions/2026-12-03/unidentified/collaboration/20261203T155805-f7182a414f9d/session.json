@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T155805-f7182a414f9d",
+  "title": "解決 PR11 與主線對話索引衝突",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T15:58:05+08:00",
+  "finished_at": "2026-12-03T15:58:05+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    10
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T141858-6c077c19552c"
+  ],
+  "base_commit": "0e0769504af47a68ef2e2ed699a7cc53c377c11e",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T15:58:05+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

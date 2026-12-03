@@ -14,6 +14,8 @@ import webbrowser
 from .environment import EnvironmentManager
 from .github_service import GitHubService
 from .widgets import ScrollFrame, clear
+from .git_history import read_history
+from .history_view import HistoryView
 
 
 BG = "#f2f5f9"
@@ -56,6 +58,10 @@ class WorkbenchApp(tk.Tk):
         self._secrets = set()
         self._logs = []
         self._env_loaded = False
+        self._history_data = None
+        self._auto_history = auto_sync
+        self._history_loading = False
+        self._branch_tab = 'graph'
         self._drop_targets = []
         self._drag = None
         self._drag_ghost = None
@@ -244,6 +250,7 @@ class WorkbenchApp(tk.Tk):
                 self.busy = False
                 self._progress.stop()
                 if event[0] == "error":
+                    self._history_loading = False
                     self._last_error = event[2]
                     self._status_text.set(f"{event[1]}失敗：{event[2][:160]}")
                     self._status_label.configure(fg=RED)
@@ -276,6 +283,20 @@ class WorkbenchApp(tk.Tk):
 
     def sync(self):
         self._run_job("同步 GitHub 最新紀錄", self.github.sync, self._accept_state)
+
+    def _refresh_history(self, fetch=False):
+        def accepted(data):
+            self._history_loading = False
+            self._history_data = data
+            if self.current_page == 'branches':
+                self.show_page('branches')
+        def operation():
+            return read_history(self.project_root, fetch=fetch)
+        if self._run_job('更新遠端提交圖' if fetch else '讀取本機提交圖', operation, accepted):
+            self._history_loading = True
+
+    def _select_branch_tab(self, notebook):
+        self._branch_tab = 'graph' if notebook.index(notebook.select()) == 0 else 'table'
 
     def show_page(self, name):
         self.current_page = name
@@ -528,11 +549,35 @@ class WorkbenchApp(tk.Tk):
 
     def _page_branches(self):
         self._heading("分支追蹤", "每項開發工作使用自己的 feature 分支；遠端分支與本機工作目錄分開呈現。")
-        self._notice(self.page, f"本機：{self.local_branch}  ·  {'有未提交變更' if self.local_dirty else '工作目錄乾淨'}\n{self.project_root}")
-        if self.state.get("stale"):
-            self._notice(self.page, "目前為快取資料。同步 GitHub 後可更新遠端分支與 PR 狀態。")
+        self._notice(self.page, f"本機：{self.local_branch}  ·  {'有未提交變更' if self.local_dirty else '工作目錄乾淨'}")
+        notebook = ttk.Notebook(self.page)
+        notebook.pack(fill='both', expand=True)
+        graph_page = tk.Frame(notebook, bg=BG)
+        table_page = tk.Frame(notebook, bg=BG)
+        notebook.add(graph_page, text='提交分支圖')
+        notebook.add(table_page, text='工作分支與 PR')
+        if self.state.get('stale'):
+            self._notice(table_page, '目前為快取資料。同步 GitHub 後可更新遠端分支與 PR 狀態。')
+        toolbar = tk.Frame(graph_page, bg=BG)
+        toolbar.pack(fill='x', pady=8)
+        self._button(toolbar, '讀取本機提交圖', self._refresh_history).pack(side='left')
+        self._button(toolbar, '更新遠端提交圖', lambda: self._refresh_history(fetch=True), primary=True).pack(side='left', padx=8)
+        self._label(toolbar, '圓點＝提交　空心＝合併　線條＝父提交關係', fg=MUTED, size=9).pack(side='left', padx=8)
+        data = self._history_data or {}
+        note = data.get('warning') or ('尚未讀取 Git 歷史。' if not self._history_data else
+                ('遠端已更新' if data.get('fetched') else '本機已知歷史；需要最新遠端資料時請更新遠端提交圖'))
+        if data.get('possibly_truncated') or data.get('shallow'):
+            note += '；目前僅顯示部分歷史，圖底虛線表示未載入的父提交。'
+        self._label(graph_page, note, fg=MUTED, size=9, anchor='w').pack(fill='x', pady=(0, 6))
+        self._history_view = HistoryView(graph_page)
+        self._history_view.pack(fill='both', expand=True)
+        self._history_view.display(data)
+        notebook.select(0 if self._branch_tab == 'graph' else 1)
+        notebook.bind('<<NotebookTabChanged>>', lambda _: self._select_branch_tab(notebook))
+        if self._auto_history and self._history_data is None and not self._history_loading and not self.busy:
+            self.after_idle(self._refresh_history)
         columns = ("name", "issue", "assignee", "pr", "sha")
-        table_frame = tk.Frame(self.page, bg=BG)
+        table_frame = tk.Frame(table_page, bg=BG)
         table_frame.pack(fill="both", expand=True)
         tree = ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
         for key, text, width in (("name", "遠端分支", 330), ("issue", "關聯工作", 90), ("assignee", "負責人", 150), ("pr", "Pull Request", 160), ("sha", "Commit", 95)):
@@ -550,8 +595,8 @@ class WorkbenchApp(tk.Tk):
             prs = [p for p in self.state.get("pull_requests", []) if p.get("head") == branch["name"]]
             tree.insert("", "end", iid=str(index), values=(branch["name"], f"#{number}" if number else "主線／未關聯", "、".join(issue.get("assignees", [])) or "—", ", ".join(f"#{p['number']} {self._pr_label(p)}" for p in prs) or "—", str(branch.get("sha", ""))[:8]))
         if not branches:
-            self._notice(self.page, "尚無遠端分支資料，請先同步 GitHub。")
-        actions = tk.Frame(self.page, bg=BG)
+            self._notice(table_page, "尚無遠端分支資料，請先同步 GitHub。")
+        actions = tk.Frame(table_page, bg=BG)
         actions.pack(fill="x", pady=(15, 0))
         def selected():
             selection = tree.selection()

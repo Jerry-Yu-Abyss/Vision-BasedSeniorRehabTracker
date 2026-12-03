@@ -7,7 +7,7 @@
 雙擊 `start_workbench.cmd`，或執行 `python -m devworkbench`。
 
 - 工作看板：同步 GitHub Issues，拖移更新狀態與分派組員，追蹤對應工作分支和 PR。
-- 分支追蹤：顯示 GitHub 遠端分支與本機分支；開始工作前先建立 `feature/<issue>-<slug>`。
+- 分支追蹤：提供真實 Git 提交分支圖，可看主線、分岔與合併；另保留分支／PR 表格。開始工作前先建立 `feature/<issue>-<slug>`。
 - 環境管理：一鍵建立獨立 venv、安裝選定清單及下載可選模型，查看套件版本與實際路徑。
 - 連線設定：使用本機 Git 認證或僅在記憶體保存的 token；公開讀取不需登入。
 

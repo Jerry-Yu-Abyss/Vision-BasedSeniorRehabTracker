@@ -62,6 +62,7 @@ class WorkbenchGuiTests(unittest.TestCase):
             mock.patch("devworkbench.gui.GitHubService", return_value=self.github),
             mock.patch("devworkbench.gui.EnvironmentManager", return_value=self.environment),
             mock.patch.object(WorkbenchApp, "_load_local_git"),
+            mock.patch("devworkbench.gui.read_history", return_value={"commits": [], "warning": None}),
             mock.patch("devworkbench.gui.messagebox.showerror"),
             mock.patch("devworkbench.gui.messagebox.showinfo"),
         ):
@@ -106,6 +107,31 @@ class WorkbenchGuiTests(unittest.TestCase):
         self.github.update_issue.assert_not_called()
         self.github.create_branch.assert_not_called()
         self.environment.setup.assert_not_called()
+
+    def test_commit_graph_shows_refs_merge_connections_and_selection_details(self):
+        self.app._history_data = {'commits': [
+            {'sha': 'a' * 40, 'parents': ['b' * 40, 'c' * 40], 'author': 'Tester', 'date': '2026-12-03',
+             'refs': ['origin/master'], 'subject': 'Merge', 'message': 'Merge details'},
+            {'sha': 'c' * 40, 'parents': ['b' * 40], 'author': 'Tester', 'date': '2026-12-03',
+             'refs': ['feature/10-test'], 'subject': 'Feature', 'message': 'Feature details'},
+            {'sha': 'b' * 40, 'parents': [], 'author': 'Tester', 'date': '2026-12-03',
+             'refs': [], 'subject': 'Initial', 'message': 'Initial'}]}
+        self.app.show_page('branches')
+        view = self.app._history_view
+        self.assertEqual(len(view.rows), 3)
+        self.assertTrue(any(view.canvas.type(i) == 'line' for i in view.canvas.find_all()))
+        texts = [view.canvas.itemcget(i, 'text') for i in view.canvas.find_all() if view.canvas.type(i) == 'text']
+        self.assertIn('origin/master', texts)
+        view.select(1)
+        self.assertIn('c' * 40, view.detail.get('1.0', 'end'))
+        self.assertIn('Feature details', view.detail.get('1.0', 'end'))
+        self.app.geometry('1200x760')
+        self.app.deiconify()
+        self.app.update()
+        self.app.update_idletasks()
+        self.assertGreater(view.detail.winfo_height(), 60)
+        self.assertGreater(view.canvas.winfo_height(), 100)
+        self.app.withdraw()
 
     def test_global_verified_model_visible_for_base_environment(self):
         self.app.show_page("environment")
