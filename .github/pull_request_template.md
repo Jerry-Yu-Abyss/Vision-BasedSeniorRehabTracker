@@ -35,6 +35,7 @@ Closes #請填寫實際的 Issue 編號
 ## 提交前確認
 
 - [ ] 修改符合對應 Issue 的驗收條件；未完成部分已說明。
+- [ ] 已依 `codex.md` 使用中文人工 commit 訊息，並確認提交者為實際操作者。
 - [ ] 已保存實際使用者／Codex 可見訊息，並完成交接摘要。
 - [ ] 已執行 `python tools/collab.py index` 與 `python tools/collab.py validate`。
 - [ ] 已填寫適合本次修改的驗證結果，或說明未執行原因。
