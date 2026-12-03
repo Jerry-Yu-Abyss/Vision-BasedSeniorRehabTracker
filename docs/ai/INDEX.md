@@ -7,6 +7,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | jerry-yu-abyss | collaboration | [補存 Issue17 紀錄推送與草稿 PR 進度](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T214326-c359aa007fa2/summary.md) | ready | partial | #17 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [核對 Issue17 驗收並準備個人開工環境](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T214030-89efff994d8c/summary.md) | ready | partial | #17 |
 | 2026-12-03 | jerry-yu-abyss | testing | [修正 Windows CI 工作導引路徑比對](sessions/2026-12-03/jerry-yu-abyss/testing/20261203T212805-1e88bbac2e6d/summary.md) | ready | partial | 無 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [保留逐字稿原文空白並準備合併](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T212548-335cdadde477/summary.md) | ready | partial | 無 |
