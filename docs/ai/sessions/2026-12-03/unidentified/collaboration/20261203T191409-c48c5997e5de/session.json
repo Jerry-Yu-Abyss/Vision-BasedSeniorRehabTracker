@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T191409-c48c5997e5de",
+  "title": "完整保留 ABC 工作項目原文名稱",
+  "member": "unidentified",
+  "participants": [
+    "unidentified"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T19:14:09+08:00",
+  "finished_at": "2026-12-03T19:14:09+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    3
+  ],
+  "pull_requests": [],
+  "parents": [
+    "20261203T190459-f82030b301af"
+  ],
+  "base_commit": "4ea31d38533c6dda24e617309d244e7f6572d263",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T19:14:09+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
