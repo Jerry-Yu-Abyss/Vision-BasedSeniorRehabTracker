@@ -25,7 +25,7 @@
 | 首次設定、保存對話與操作範例 | [協作手冊](docs/collaboration/README.md) |
 | 分支、提交與 Code Review | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-組員名單、正式分工與期末繳交日期尚未確定。Issues 先建立待認領的候選工作；技術及範圍由需求工作確認後再開發。
+目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa；正式分工與期末繳交日期尚未確定。Issues 先建立待認領的候選工作；技術及範圍由需求工作確認後再開發。
 
 ## 組員開始工作的方式
 
