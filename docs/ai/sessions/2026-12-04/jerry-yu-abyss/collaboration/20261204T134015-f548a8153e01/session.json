@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_id": "20261204T134015-f548a8153e01",
+  "title": "提交並合併協作規範標題大小寫調整",
+  "member": "jerry-yu-abyss",
+  "participants": [
+    "jerry-yu-abyss"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-04T13:40:15+08:00",
+  "finished_at": "2026-12-04T13:41:20+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    17
+  ],
+  "pull_requests": [],
+  "parents": [],
+  "base_commit": "86bb0ecca8b3a7e15745ee31a2f0dd728e760ae4",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-04T13:40:25+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
