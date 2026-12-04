@@ -157,7 +157,7 @@ class WorkbenchApp(WorkflowView, tk.Tk):
             self.nav_buttons[key] = item
         bottom = tk.Frame(self.nav, bg=NAV)
         bottom.pack(side="bottom", fill="x", padx=24, pady=25)
-        for label, relative in (("Codex 對話與交接", "docs/ai/INDEX.md"), ("專案協作手冊", "docs/collaboration/README.md")):
+        for label, relative in (("專案協作手冊", "docs/collaboration/README.md"),):
             link = self._label(bottom, label, fg="#abc9e5", size=10, cursor="hand2", anchor="w")
             link.pack(fill="x", pady=7)
             link.bind("<Button-1>", lambda _event, p=relative: self._open_local(p))

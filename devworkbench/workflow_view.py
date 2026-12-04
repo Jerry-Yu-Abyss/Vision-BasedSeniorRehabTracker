@@ -6,7 +6,7 @@ from tkinter import messagebox, ttk
 
 
 INTENTS = (("start", "我要開始", "核對任務並準備開發"),
-           ("resume", "繼續上次工作", "讀取摘要並接續進度"),
+           ("resume", "繼續上次工作", "查閱 Git 紀錄並接續進度"),
            ("test", "幫我執行與測試", "使用指定環境驗證"),
            ("review", "交給同學審查", "整理驗證、紀錄與 PR"))
 

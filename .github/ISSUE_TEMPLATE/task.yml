@@ -44,7 +44,7 @@ body:
       placeholder: |
         - [ ] 完成預期功能或文件
         - [ ] 提供適合本次修改的驗證結果
-        - [ ] 保存實際人機訊息與交接摘要，並在 PR 連結紀錄
+        - [ ] 在 PR 連結相關 commit 並說明驗證、限制與下一步
     validations:
       required: true
   - type: textarea
@@ -57,5 +57,5 @@ body:
     id: handoff
     attributes:
       label: 進度與交接連結
-      description: 工作開始後，以留言更新結果、阻礙、下一步及 session／PR 連結；任務狀態以本 Issue 為準。
-      placeholder: "尚未開始；完成後補上 docs/ai/sessions/.../summary.md 與 PR 連結。"
+      description: 工作開始後，以留言更新結果、阻礙、下一步及 commit／PR 連結；任務狀態以本 Issue 為準。
+      placeholder: "尚未開始；完成後補上相關 commit 與 PR 連結。"
