@@ -19,7 +19,7 @@
 - 組員可直接以「我要開始」「繼續上次工作」「幫我執行與測試」「交給同學審查」表達意圖；依本文件準備分支、環境、驗證與交接，不要求組員自行拼接終端機指令。缺少本人身分或 Issue 時只詢問必要資訊，先做可獨立處理的工作；不得猜測或冒用其他人。
 - 工作台「開始這次工作」可產生帶有明確身分、Issue、個人分支與環境的提示。`.workbench/workflow.json` 僅為本機上次選擇，不是身分鑑證或本次授權；須核對使用者的目前要求。所選環境以 `.venvs/` 內 Python 完整路徑執行、測試與安裝，先核對 `sys.executable`。首次加入的操作見 `docs/GETTING_STARTED.md`。
 
-- GitHub Issues 是分工及任務狀態的主要依據；每項工作一位主要負責人、明確驗收條件、對應 PR。組員名單在 `docs/collaboration/team.json`，新增人員需使用已確認帳號。
+- GitHub Issues 是分工及任務狀態的主要依據；每項工作須列明負責人、驗收條件與對應 PR。A、C 各一位負責人；B 由 Jerry-Yu-Abyss 與 zion931029 共同負責，兩人均列為 Assignee，不分主副。組員名單在 `docs/collaboration/team.json`，新增人員需使用已確認帳號。
 - 主分支是 `master`；後續工作使用 `feature/<issue>-<slug>`，修改範圍依 Issue 決定，不覆寫其他人的工作。
 - 每次工作用 `python tools/collab.py new` 建立獨立紀錄；一個聊天可對應多個工作紀錄，但要註明擷取範圍及前置 session。
 - 每位組員須將本專案相關聊天的全部使用者／Codex 可見文字訊息，依原文及順序保存到 `messages.json`，由工具產生 `transcript.md`，並連同摘要透過 Git 提交、推送至 GitHub。需求問答、討論、進度回覆與結尾回覆都在範圍內，不限有改程式的對話；不包含與本專案無關的私人聊天。
