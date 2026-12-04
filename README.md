@@ -10,7 +10,7 @@
 | 已有本機專案，要開始或繼續工作 | 雙擊根目錄的 `start_workbench.cmd`，在首頁選自己的 member ID、Issue 與環境。 |
 | 想執行測試或交給同學審查 | 使用首頁四個入口產生完整提示，按「複製提示，貼給 Codex」，交由本專案聊天接續處理。 |
 
-四個入口分別是「我要開始」「繼續上次工作」「幫我執行與測試」「交給同學審查」。產生提示只準備文字，實際分支、環境、測試、對話保存及 PR 需由 Codex 執行並回報結果；工作台不會自動呼叫 AI、擷取聊天、推送或合併。
+四個入口分別是「我要開始」「繼續上次工作」「幫我執行與測試」「交給同學審查」。產生提示只準備文字，實際分支、環境、測試及 PR 需由 Codex 執行並回報結果；工作台不會自動呼叫 AI、擷取聊天、推送或合併。
 
 套件已安裝卻找不到時，在「環境管理」選環境並按「交給 Codex 使用」，讓提示帶入經驗證的 Python 完整路徑。遇到未提交修改、登入身分不同或環境無效，先把訊息交給 Codex 處理，不自行刪除檔案或重抓專案。
 
@@ -33,12 +33,11 @@
 | 需求 | 專案入口 |
 | --- | --- |
 | 個人 Codex 開發規範與中文 commit 格式 | [codex.md](codex.md) |
-| 組員名單與對話人員分類 | [team.json](docs/collaboration/team.json)；每份紀錄明列操作者與參與者 |
-| 對話框標題與主題分類 | [topics.json](docs/collaboration/topics.json)；標題可用中文，主題使用固定代碼 |
-| 實際人機對話、摘要與前後交接 | [對話索引](docs/ai/INDEX.md) |
-| 讓下一位組員的 Codex 找到歷程 | [AGENTS.md](AGENTS.md) 與 `context` 指令 |
+| 組員名單與身分核對 | [team.json](docs/collaboration/team.json) |
+| 修改歷程與交接 | 相關檔案的 Git commit、Issue 與 PR |
+| 讓下一位組員的 Codex 找到歷程 | [AGENTS.md](AGENTS.md) 與限定檔案的 `git log`／`git show` |
 | 工作分配、負責人、驗收與 PR | [GitHub Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) |
-| 首次設定、保存對話與操作範例 | [協作手冊](docs/collaboration/README.md) |
+| 首次設定、修改追溯與操作範例 | [協作手冊](docs/collaboration/README.md) |
 | 分支、提交與 Code Review | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa、Willy-fox0405。依使用者於 2026-12-04 指定，A 由 Jiuwoa、B 由 zion931029 與 Jerry-Yu-Abyss、C 由 Willy-fox0405 負責；正式 Assignee 見 Issues。期末繳交日期尚未確認；技術與 MVP 細節由情境研究確認。
@@ -61,7 +60,7 @@
 | [Ｂ研究區](Ｂ研究區/README.md) | Jerry-Yu-Abyss、zion931029 | B（#3，共同負責，不分主副） |
 | [Ｃ研究區](Ｃ研究區/README.md) | Willy-fox0405 | C（#5） |
 
-研究檔案放在對應研究區，可依 member ID 建立個人子資料夾；更新時在該區 README 加入日期、操作者、檔案連結、實際進度及下一步。正式任務狀態與負責人仍以 GitHub Issues 為準，完整可見對話及交接摘要繼續依[協作手冊](docs/collaboration/README.md)保存於 `docs/ai/sessions/`，研究區連結相關摘要即可。
+研究檔案放在對應研究區，可依 member ID 建立個人子資料夾；更新時在該區 README 加入日期、操作者、檔案連結、實際進度及下一步。正式任務狀態與負責人仍以 GitHub Issues 為準，研究區連結相關 commit、Issue 或 PR，依[協作手冊](docs/collaboration/README.md)透過 Git 修改紀錄交接。
 
 ## 組員開始工作的方式
 
@@ -73,23 +72,19 @@
 不使用工作台時，也可貼下面的提示開始：
 
 ```text
-請先讀 AGENTS.md、codex.md、README.md 和 docs/ai/INDEX.md。
+請先讀 AGENTS.md、codex.md、README.md 和 docs/collaboration/README.md。
 我是 <team.json 中自己的 member ID>，要處理 Issue #<編號>。
-請讀這個 Issue 與相關摘要，確認程式現況，告訴我接續哪個 session，
-只讀必要索引與相關精簡摘要，不自行翻閱或搜尋歷史 messages.json／transcript.md；
-改動歷程直接查限定檔案的 Git commit。
-依協作手冊完整保存本專案可見對話、決策、驗證和下一步，並提交推送 GitHub。
+請讀這個 Issue 並確認程式現況，只查相關檔案的 Git 修改紀錄。
+不要自行讀取歷史對話或交接摘要，不用新建對話 session。
+請透過 commit、Issue 與 PR 記錄修改目的、實際驗證、限制與下一步。
 ```
 
-每位組員都必須將本專案相關聊天的完整可見文字對話上傳 GitHub，包含需求問答、討論、進度及結尾回覆，不限有程式修改的工作。對話需由各組員主動保存或匯入，再透過 Git 提交、推送；目前沒有背景擷取或跨帳號同步功能。無法取得或必須刪節的內容如實標為 partial、說明缺漏與補交方式，不把既有節錄改稱完整。
-
-完整逐字稿供組員查核；AI 日常只讀必要索引、相關精簡摘要及目前程式，禁止自行翻閱、搜尋歷史 `messages.json`／`transcript.md`。需要改動歷程時查限定檔案的 Git commit；只有使用者明確要求查核原文，才讀指定片段。操作與限制見 [協作手冊](docs/collaboration/README.md)。
+Codex 接手時直接查相關檔案的 Git 修改紀錄，配合目前 Issue、PR 與程式碼確認進度。不再要求建立對話 session 或上傳聊天逐字稿；既有封存資料保留供人員查核，AI 不自行載入。操作與限制見 [協作手冊](docs/collaboration/README.md)。
 
 ## 驗證協作工具與工作台
 
 ```text
 python -m unittest discover -s tests -v
-python tools/collab.py index
 python tools/collab.py validate
 python -m devworkbench --check
 git diff --check
@@ -102,4 +97,4 @@ git diff --check
 - [研究背景論文標註版（15 篇）](紙本文件/第7組_高齡者復健動作紀錄與建議系統_研究背景論文標註版_15篇.docx)
 - `.codex-research/annotate_background.py`：既有文件處理腳本，依賴 python-docx 與原始專題文件；原始檔目前不在儲存庫內，因此不是可直接重跑的應用程式。
 
-儲存庫目前公開，保存對話前請移除不應公開的資訊並註明刪節。本專題尚未取得辨識準確度或臨床有效性的驗證結果。
+儲存庫目前公開，提交前請移除不應公開的資訊。本專題尚未取得辨識準確度或臨床有效性的驗證結果。

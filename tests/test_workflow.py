@@ -68,9 +68,12 @@ class WorkflowSelectionTests(unittest.TestCase):
             with self.subTest(intent=intent):
                 text = self.manager.build_prompt(intent, "bob", 3)
                 for expected in (str(self.root), "member ID：bob", "GitHub 帳號：Bob", "Issue #3",
-                                 "feature/3-bob", "AGENTS.md", "messages.json", "未提交修改", "partial", "--parent"):
+                                 "feature/3-bob", "AGENTS.md", "messages.json", "未提交修改", "git log", "git show"):
                     self.assertIn(expected, text)
                 self.assertIn("尚未選定可用環境", text)
+                self.assertIn("不再要求建立對話 session", text)
+                self.assertNotIn("--parent", text)
+                self.assertNotIn("保存實際取得的全部", text)
         review = self.manager.build_prompt("review", "alice", 3)
         self.assertIn("預設使用 Refs #3", review)
         self.assertIn("不要自動關閉 Issue", review)
