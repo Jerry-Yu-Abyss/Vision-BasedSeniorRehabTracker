@@ -41,7 +41,7 @@
 | 首次設定、保存對話與操作範例 | [協作手冊](docs/collaboration/README.md) |
 | 分支、提交與 Code Review | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa、Willy-fox0405；各工作席位的人選與期末繳交日期尚未確定。Issues 已依三個工作包整理為待認領任務；技術與 MVP 細節由情境研究確認。
+目前已登錄 GitHub 帳號 Jerry-Yu-Abyss、zion931029、Jiuwoa、Willy-fox0405。依使用者於 2026-12-04 指定，A 由 Jiuwoa、B 由 zion931029 與 Jerry-Yu-Abyss、C 由 Willy-fox0405 負責；正式 Assignee 與協作者見 Issues。期末繳交日期尚未確認；技術與 MVP 細節由情境研究確認。
 
 工作清單只保留 [A／B／C 三項工作](docs/collaboration/TASKS.md)，名稱依使用者原文完整保留：
 
@@ -49,7 +49,7 @@
 - B（2 人）：[根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{輸出接口}使得數據資料可以有效輸出](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/3)
 - C（1 人）：[設計{GUI來接入模型} 並且考慮復健師的{工作情境設計適合的UI/UX}](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5)
 
-團隊共四人，GitHub 帳號均已登錄；各席人選與期限待確認。B 兩人共用一張卡，各自使用個人分支及 PR。
+團隊共四人，GitHub 帳號均已登錄。B 由 Jerry-Yu-Abyss 擔任主要負責人、zion931029 協作，兩人共用一張卡，各自使用個人分支及 PR；動作捕捉與輸出介面的個別分工、期限仍待確認。
 
 ## 組員開始工作的方式
 
