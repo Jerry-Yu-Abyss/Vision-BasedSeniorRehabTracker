@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_id": "20261204T144953-51c58f392c71",
+  "title": "推送 Issue #5 分支並準備 PR",
+  "member": "willy-fox0405",
+  "participants": [
+    "willy-fox0405"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-04T14:49:53+08:00",
+  "finished_at": "2026-12-04T14:53:38+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    5
+  ],
+  "pull_requests": [
+    27
+  ],
+  "parents": [],
+  "base_commit": "1863e667fbc53d891abc0a68da177ac16fe67bc2",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-04T14:51:25+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

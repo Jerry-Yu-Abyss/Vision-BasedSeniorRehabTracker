@@ -1,0 +1,22 @@
+[
+  {
+    "role": "user",
+    "text": "PR #27 **Merge conflicts**  ",
+    "captured_at": "2026-12-04T15:08:12+08:00"
+  },
+  {
+    "role": "assistant",
+    "text": "我會查 PR #27 的來源分支、最新討論與衝突檔案，先確認雙方修改內容，再處理解衝突並驗證。",
+    "captured_at": "2026-12-04T15:08:12+08:00"
+  },
+  {
+    "role": "assistant",
+    "text": "衝突只有 `docs/ai/INDEX.md`：主線新增了 Jerry 的紀錄，PR #27 也在同一位置新增 Willy 的紀錄。我會保留雙方的 session，重新產生索引。PR 原本新增的 `123123` 文字標記會保留。",
+    "captured_at": "2026-12-04T15:08:12+08:00"
+  },
+  {
+    "role": "assistant",
+    "text": "已解決 [PR #27](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/27) 的合併衝突並推送。\n\n衝突來自雙方同時更新對話索引；已保留 Jerry、Willy 的紀錄，重新產生索引。\n\nWindows、Ubuntu 的 **4 項檢查全部通過**。PR 仍維持草稿，尚未合併主線。",
+    "captured_at": "2026-12-04T15:08:12+08:00"
+  }
+]

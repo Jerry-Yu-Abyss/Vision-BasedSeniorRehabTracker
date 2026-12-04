@@ -54,7 +54,7 @@ body:
     id: environment
     attributes:
       label: 環境與相關紀錄
-      description: 作業系統、相關軟體版本、Issue／PR，以及 docs/ai/sessions/.../ 的紀錄連結。
+      description: 作業系統、相關軟體版本、Issue／PR，以及相關 commit 的紀錄連結。
   - type: textarea
     id: impact
     attributes:

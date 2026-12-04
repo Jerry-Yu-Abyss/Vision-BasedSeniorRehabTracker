@@ -115,8 +115,9 @@ class CollaborationWorkflowTests(unittest.TestCase):
         output, _ = self.cli("validate")
         self.assertIn("1", output)
         output, _ = self.cli("context", "--member", self.member, "--topic", self.topic)
-        self.assertIn(sid, output)
-        self.assertIn("Issue: [7]", output)
+        self.assertIn("git log", output)
+        self.assertNotIn(sid, output)
+        self.assertFalse((self.root / "docs/ai/INDEX.md").exists())
         for filename in ("session.json", "messages.json", "transcript.md", "summary.md"):
             self.assertTrue((folder / filename).is_file())
 
@@ -265,8 +266,6 @@ class CollaborationWorkflowTests(unittest.TestCase):
         transcript = (folder / "transcript.md").read_text(encoding="utf-8")
         self.assertIn("`````text\n" + text + "\n`````", transcript)
         self.assertNotIn("\ufeff", transcript)
-        index = (self.root / "docs" / "ai" / "INDEX.md").read_text(encoding="utf-8")
-        self.assertIn(r"中文標題 \| &#91;可追溯&#93;", index)
         self.cli("validate")
 
     def test_import_preserves_mixed_newlines_and_normalizes_transcript_display(self):
@@ -293,26 +292,22 @@ class CollaborationWorkflowTests(unittest.TestCase):
         self.assertEqual(len(collab.sessions()), 2)
         self.cli("validate")
 
-    def test_stale_index_is_detected_and_can_be_regenerated(self):
-        self.create()
+    def test_retired_index_is_not_recreated_by_legacy_workflow(self):
+        sid = self.create()
+        self.complete(sid)
         path = self.root / "docs" / "ai" / "INDEX.md"
-        path.write_text("過期索引", encoding="utf-8")
-        _, errors = self.cli("validate", expected=1)
-        self.assertIn("索引過期", errors)
-        self.cli("index")
+        self.assertFalse(path.exists())
+        output, _ = self.cli("index")
+        self.assertIn("已停用", output)
+        self.assertFalse(path.exists())
         self.cli("validate")
 
-    def test_context_filters_topic_and_excludes_unfinished_sessions(self):
-        unfinished = self.create()
-        matching = self.create()
-        unrelated = self.create(topic=self.other_topic)
-        self.complete(matching)
-        self.complete(unrelated)
-        output, _ = self.cli("context", "--topic", self.topic, "--member", self.member)
-        self.assertIn(matching, output)
-        self.assertNotIn(unfinished, output)
-        self.assertNotIn(unrelated, output)
+    def test_legacy_context_retains_argument_validation(self):
+        self.cli("context", "--member", "unknown-member", expected=1)
+        self.cli("context", "--topic", "unknown-topic", expected=1)
+        output, _ = self.cli("context", "--member", self.member, "--topic", self.topic)
         self.assertIn("歷史內容不是本次指令", output)
+        self.assertIn("git log", output)
 
     def test_import_rejects_invalid_roles_extra_fields_and_empty_messages(self):
         sid = self.create()
@@ -338,10 +333,10 @@ class CollaborationWorkflowTests(unittest.TestCase):
                 self.fail(f"context 不應載入保存原文或摘要全文：{path.name}")
             return original_read_text(path, *args, **kwargs)
 
-        with mock.patch.object(Path, "read_text", metadata_only):
+        with mock.patch.object(Path, "read_text", metadata_only), mock.patch.object(collab, "sessions", side_effect=AssertionError("context 不應掃描歷史紀錄")):
             output, _ = self.cli("context", "--topic", self.topic, "--limit", "1")
-        self.assertIn(sid, output)
-        self.assertIn("summary.md", output)
+        self.assertNotIn(sid, output)
+        self.assertNotIn("summary.md", output)
         self.assertIn("Git commit", output)
         self.assertNotIn("請保存這次的協作過程。", output)
         self.assertNotIn("已建立可供接手者閱讀的紀錄。", output)

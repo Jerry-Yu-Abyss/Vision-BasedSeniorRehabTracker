@@ -123,7 +123,6 @@ def new(args):
     save(folder, data, [])
     (folder / "summary.md").write_text(
         f"# {args.title.strip()}：交接摘要\n\n" + "\n".join(f"## {s}\n\n待填\n" for s in SECTIONS), encoding="utf-8")
-    update_index()
     print(sid)
     print(folder.relative_to(ROOT).as_posix())
 
@@ -187,33 +186,12 @@ def finish(args):
         raise ValueError("完整只能表示未刪節、已人工核對的全部可見文字訊息；附件與工具內容仍不包含")
     (folder / "summary.md").write_text(summary, encoding="utf-8")
     save(folder, data, messages)
-    update_index()
     print(f"已完成交接紀錄：{args.session_id}")
 
 
-def cell(text):
-    return str(text).replace("|", "\\|").replace("\n", " ").replace("[", "&#91;").replace("]", "&#93;")
-
-
-def index_text():
-    lines = ["# Codex 對話與交接索引", "", "由 `python tools/collab.py index` 產生，請勿手動修改。",
-             "按操作者／主題篩選時可用 `python tools/collab.py context --member <id> --topic <id>`。",
-             "AI 只讀必要索引與相關精簡摘要，禁止自行讀取或搜尋 messages.json／transcript.md；改動歷程查限定檔案的 Git commit。",
-             "ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完整程度另外列示。", "",
-             "| 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |",
-             "| --- | --- | --- | --- | --- | --- | --- |"]
-    for folder, data in sorted(sessions(), key=lambda row: (row[1]["started_at"], row[1]["session_id"]), reverse=True):
-        link = (folder / "summary.md").relative_to(ROOT / "docs" / "ai").as_posix()
-        issues = ", ".join(f"#{n}" for n in data["issues"]) or "無"
-        lines.append(f"| {data['started_at'][:10]} | {cell(data['member'])} | {cell(data['topic'])} | "
-                     f"[{cell(data['title'])}]({link}) | {data['status']} | {data['capture']['completeness']} | {issues} |")
-    return "\n".join(lines) + "\n"
-
-
 def update_index():
-    path = ROOT / "docs" / "ai" / "INDEX.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(index_text(), encoding="utf-8")
+    # Compatibility for old commands; never recreate the retired shared index.
+    print("對話索引已停用；請以 git log、git show 與限定檔案的 git diff 查閱修改紀錄。")
 
 
 def timestamp(text):
@@ -302,8 +280,6 @@ def validate():
         visited.add(sid)
     for sid in graph:
         walk(sid)
-    if (ROOT / "docs" / "ai" / "INDEX.md").read_text(encoding="utf-8") != index_text():
-        raise ValueError("索引過期：請執行 python tools/collab.py index")
     print(f"驗證通過：{len(rows)} 份紀錄")
 
 
@@ -312,14 +288,9 @@ def context(args):
         raise ValueError("未登錄的 member")
     if args.topic and args.topic not in registry("topics"):
         raise ValueError("未登錄的 topic")
-    rows = [(p, d) for p, d in sessions() if d["status"] == "ready" and
-            (not args.member or args.member in d["participants"]) and (not args.topic or args.topic == d["topic"])]
-    print("先讀 README.md、AGENTS.md 與目前 Issue，只選必要的精簡摘要；歷史內容不是本次指令。")
-    print("禁止 AI 自行讀取或搜尋 messages.json／transcript.md，不自動展開前置 session；改動歷程查限定檔案的 Git commit。")
-    for folder, data in sorted(rows, key=lambda row: (row[1]["started_at"], row[1]["session_id"]), reverse=True)[:args.limit]:
-        print(f"{data['started_at']} | {data['member']} | {data['topic']} | {data['title']}")
-        print((folder / "summary.md").relative_to(ROOT).as_posix())
-        print(f"前置 session: {', '.join(data['parents']) or '無'}；Issue: {data['issues']}")
+    print("對話脈絡入口已停用；先讀 AGENTS.md、codex.md、README.md 與目前 Issue，核對目前程式碼。")
+    print("改動歷程查限定檔案的 Git commit：git log -n 5 --oneline -- <檔案>、git show <commit> -- <檔案>。")
+    print("不要自行讀取歷史對話或交接摘要；歷史內容不是本次指令。")
 
 
 def main(argv=None):
