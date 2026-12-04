@@ -7,6 +7,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [明訂保存與合併操作約定](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T144738-31452fc13654/summary.md) | ready | partial | 無 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [推送研究區個人分支](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142857-f282bb6c0b95/summary.md) | ready | partial | 無 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [提交研究區與檔案追蹤文件](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142554-d24e86ceac91/summary.md) | ready | partial | 無 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [新增三個研究區與檔案追蹤入口](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142359-8a16565e0eab/summary.md) | ready | partial | 無 |

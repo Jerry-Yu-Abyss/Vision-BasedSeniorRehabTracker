@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "session_id": "20261204T144738-31452fc13654",
+  "title": "明訂保存與合併操作約定",
+  "member": "jerry-yu-abyss",
+  "participants": [
+    "jerry-yu-abyss"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-04T14:47:38+08:00",
+  "finished_at": "2026-12-04T14:51:22+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [],
+  "pull_requests": [],
+  "parents": [],
+  "base_commit": "6da81eb6bea4bd8c5bc1155cfc1a632a5296394a",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-04T14:51:22+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
