@@ -75,6 +75,7 @@ Refs #8
 
 ## 5. 程式、環境與驗證
 
+- 組員與 Codex 協作產出的工作進度及研究檔案，依工作包放入根目錄的 [Ａ研究區](Ａ研究區/README.md)、[Ｂ研究區](Ｂ研究區/README.md)、[Ｃ研究區](Ｃ研究區/README.md)。在該區 README 維護日期、實際操作者、檔案連結、已做事項、驗證與下一步；多人共用時可依 member ID 分子資料夾，不覆寫他人的紀錄。Issues 仍是正式任務狀態來源；完整對話及交接摘要沿用 `docs/ai/sessions/`，研究區只連結相關摘要，遵守既有 AI 查閱限制。
 - 檔案採 UTF-8；Windows `.cmd` 依 `.gitattributes` 使用 CRLF。程式識別字保持一致，註解解釋必要原因、限制與單位，避免只是翻譯程式碼。
 - Python 套件安裝在專案 `.venvs/`；共用依賴與模型清單在 `config/environments.json`，新增或改版須說明用途與相容性，不把個人的全域套件當成團隊環境。
 - `.venvs/`、`.models/`、`.workbench/`、`.collab-local/`、金鑰與 `.env` 不提交。模型下載核對來源、版本及校驗值，測試資料採合成或可公開資料。
