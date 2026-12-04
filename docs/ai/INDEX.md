@@ -7,6 +7,10 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [推送研究區個人分支](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142857-f282bb6c0b95/summary.md) | ready | partial | 無 |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [提交研究區與檔案追蹤文件](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142554-d24e86ceac91/summary.md) | ready | partial | 無 |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [新增三個研究區與檔案追蹤入口](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142359-8a16565e0eab/summary.md) | ready | partial | 無 |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [建立無 Issue 的個人工作分支](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T142038-6feb542cca7e/summary.md) | ready | partial | 無 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [提交並合併協作規範標題大小寫調整](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T134015-f548a8153e01/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [核對 PR20 合併並補存結尾與本次要求](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T121803-e0f965892024/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [補存 PR20 衝突修正推送與 CI 結果](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T115235-29b0cec61146/summary.md) | ready | partial | #17 |
