@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "session_id": "20261203T214326-c359aa007fa2",
+  "title": "補存 Issue17 紀錄推送與草稿 PR 進度",
+  "member": "jerry-yu-abyss",
+  "participants": [
+    "jerry-yu-abyss"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-03T21:43:26+08:00",
+  "finished_at": "2026-12-03T21:44:14+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [
+    17
+  ],
+  "pull_requests": [
+    20
+  ],
+  "parents": [
+    "20261203T214030-89efff994d8c"
+  ],
+  "base_commit": "3d855f95057a2b8c11126f30d8ba5e0f84a373e5",
+  "capture": {
+    "source": "visible-message-export",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-03T21:44:13+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}

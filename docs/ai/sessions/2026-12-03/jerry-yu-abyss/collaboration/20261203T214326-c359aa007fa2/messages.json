@@ -1,0 +1,7 @@
+[
+  {
+    "role": "assistant",
+    "text": "驗收與對話紀錄已提交推送，並建立[草稿 PR #20](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/20)。本機分支已追蹤同名遠端分支，同步差異為 0／0；20 份紀錄驗證與 diff 格式檢查通過。\n\n遠端 CI 尚在執行。我會將這則封存後的進度另存至 `--parent` session，再推送補交；最終回覆尚未發生，會如實列為待下一次補存。\n",
+    "captured_at": "2026-12-03T21:44:13+08:00"
+  }
+]
