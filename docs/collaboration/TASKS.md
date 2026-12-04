@@ -1,20 +1,22 @@
 # 專題工作：只保留 A、B、C
 
-依使用者指定，以 **1／2／1 人**分工。團隊已確認有四人；目前三個 GitHub 帳號已登錄，第四位尚未有帳號，姓名與帳號待補。各席人選未指定，不依名冊順序推測分工。
+依使用者指定，以 **1／2／1 人**分工。團隊已確認有四人；四個 GitHub 帳號均已登錄於 `team.json`。2026-12-04 已指定 A 由 Jiuwoa、B 由 zion931029 與 Jerry-Yu-Abyss、C 由 Willy-fox0405 負責。
 
-本文件保存範圍與交付關係；最新進度、正式 Assignee、期限與討論以 Issues 為準。第四位取得帳號後再補登 `team.json`、邀請及指派，不共用其他人的帳號或提交身分。
+本文件保存範圍與交付關係；最新進度、正式 Assignee、期限與討論以 Issues 為準。名冊登錄不代表已接受儲存庫邀請或已正式指派工作；各組員使用自己的帳號與提交身分。
 
 ## 工作包總覽
 
 工作項目名稱依使用者原文完整保留（含 `{}` 與用字），不得自行縮寫或改寫；A／B／C 與人數作為分類資訊。
 
-| 工作項目完整名稱 | 人力 | 任務入口 |
-| --- | --- | --- |
-| A：研究第一線復健師的工作情境給出可行的{輔助功能設計}並定義{系統成功準則} | 1 人 | [#2](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/2) |
-| B：根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{輸出接口}使得數據資料可以有效輸出 | 2 人 | [#3](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/3) |
-| C：設計{GUI來接入模型} 並且考慮復健師的{工作情境設計適合的UI/UX} | 1 人 | [#5](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5) |
+| 工作項目完整名稱 | 人力 | 負責人 | 任務入口 |
+| --- | --- | --- | --- |
+| A：研究第一線復健師的工作情境給出可行的{輔助功能設計}並定義{系統成功準則} | 1 人 | Jiuwoa | [#2](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/2) |
+| B：根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{輸出接口}使得數據資料可以有效輸出 | 2 人 | Jerry-Yu-Abyss、zion931029（共同負責，不分主副） | [#3](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/3) |
+| C：設計{GUI來接入模型} 並且考慮復健師的{工作情境設計適合的UI/UX} | 1 人 | Willy-fox0405 | [#5](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5) |
 
-任務清單只有以上三張卡。B 的兩人可在同一 Issue 記錄捕捉與輸出分工，設定一位主要負責人並列出協作者；各自建立 `feature/3-<帳號>-<簡稱>` 分支與 PR，部分 PR 使用 `Refs #3`，整項驗收完成後才關閉 #3。
+任務清單只有以上三張卡。B 的兩人在同一 Issue 記錄捕捉與輸出分工，兩位共同負責人均設為 Assignee，不分主副；各自建立 `feature/3-<帳號>-<簡稱>` 分支與 PR，部分 PR 使用 `Refs #3`，整項驗收完成後才關閉 #3。
+
+B 的動作捕捉與輸出介面由誰個別負責仍待兩人確認，未依帳號或名冊順序分派。期限、技術與 MVP 尚未定案。
 
 ## A：研究第一線復健師的工作情境給出可行的{輔助功能設計}並定義{系統成功準則}（1 人）
 
