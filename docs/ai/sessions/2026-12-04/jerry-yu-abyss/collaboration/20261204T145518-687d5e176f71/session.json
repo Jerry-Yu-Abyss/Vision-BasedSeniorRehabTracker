@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_id": "20261204T145518-687d5e176f71",
+  "title": "查核 PR26 分支檢查與主線保護阻擋",
+  "member": "jerry-yu-abyss",
+  "participants": [
+    "jerry-yu-abyss"
+  ],
+  "topic": "collaboration",
+  "started_at": "2026-12-04T14:55:18+08:00",
+  "finished_at": "2026-12-04T14:57:21+08:00",
+  "timezone": "Asia/Taipei",
+  "status": "ready",
+  "issues": [],
+  "pull_requests": [],
+  "parents": [
+    "20261204T144738-31452fc13654"
+  ],
+  "base_commit": "1729de242b6498c36ea6fe579aa677456c42f1da",
+  "capture": {
+    "source": "manual-copy",
+    "scope": "selected-visible-messages",
+    "completeness": "partial",
+    "cutoff": "2026-12-04T14:57:20+08:00",
+    "redactions": [],
+    "exclusions": [
+      "工具呼叫與輸出",
+      "附件本體",
+      "系統與開發者指令",
+      "不可見推理"
+    ]
+  }
+}
