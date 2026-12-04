@@ -7,6 +7,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | willy-fox0405 | collaboration | [推送 Issue #5 分支並準備 PR](sessions/2026-12-04/willy-fox0405/collaboration/20261204T144953-51c58f392c71/summary.md) | ready | partial | #5 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [提交並合併協作規範標題大小寫調整](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T134015-f548a8153e01/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [核對 PR20 合併並補存結尾與本次要求](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T121803-e0f965892024/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [補存 PR20 衝突修正推送與 CI 結果](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T115235-29b0cec61146/summary.md) | ready | partial | #17 |
