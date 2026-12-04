@@ -16,6 +16,8 @@
 
 「同步 GitHub」更新工作台資料，不等於更新本機程式；「已產生提示」「本機已修改」「已推送」「已建立 PR」「已合併」是不同階段，請依實際結果核對。工作台的 GitHub 登入與 Codex 連接器、本機 Git 認證也分開管理。
 
+與 Codex 的操作約定：**「保存 = commit push」**，將本次成果與對話紀錄提交並推送到個人工作分支；**「合併 = PR」**，經驗證與同學審查後合併到 `master`。建立 PR 表示已送審，PR 合併成功才算進入主線。詳細完成判準見 [Codex 操作約定](codex.md#保存與合併操作約定)。
+
 ## 桌面開發工作台（Tkinter）
 
 第一次加入請先看 [新手開始指南](docs/GETTING_STARTED.md)。已取得專案的組員，雙擊 `start_workbench.cmd`，或執行 `python -m devworkbench`。

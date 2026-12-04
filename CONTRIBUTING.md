@@ -4,6 +4,8 @@
 
 使用個人 Codex 前，先讀 [codex.md 開發規範](codex.md)。人工 commit 標題與正文使用繁體中文，格式為「類型：具體變更摘要（#Issue編號）」；GitHub 自動 merge 訊息可保留系統格式。
 
+操作約定：**保存 = commit push**，完成第 4、5 節並核對個人分支的遠端提交；**合併 = PR**，依第 6 節完成送審、驗證及合併。「保存」預設止於個人分支，建立 PR 尚不等於已合併。詳細範圍見 [Codex 操作約定](codex.md#保存與合併操作約定)。
+
 ## 1. 選擇工作
 
 從 [Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) 選擇或建立任務，確認目標、驗收條件與實際負責人。尚無組員名單的工作保持未指派，等待認領。任務進度集中更新在 Issue，不另維護一份任務狀態表。
