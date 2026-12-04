@@ -133,7 +133,7 @@ git diff <舊commit> <新commit> -- tools/collab.py
 [Issues](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues) 是任務的單一狀態來源。工作範圍見 [三工作包分工](TASKS.md)，不另維護一份人工進度表。
 
 - 待認領：Issue 保持 Open，尚無 Assignee。
-- 進行中：設定一名主要 Assignee，留言寫下預計範圍與工作分支。其他參與者寫在描述或 PR。
+- 進行中：依工作人數設定 Assignee，寫下預計範圍與工作分支。B 的 Jerry-Yu-Abyss 與 zion931029 均設為 Assignee，共同負責，不分主副。
 - 等待審查：開啟 PR，連結 Issue 與交接 session；請另一位組員審閱。
 - 已完成：驗收條件全滿足，合併帶有 `Closes #<編號>` 的 PR，Issue 自動關閉。待討論或卡住時在 Issue 說明原因與需要誰協助。
 

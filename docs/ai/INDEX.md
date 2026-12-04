@@ -7,6 +7,8 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [B 改為兩位共同負責人不分主副](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T113959-cc54d00e8ba3/summary.md) | ready | partial | #3 |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [指派 A、B、C 工作負責人](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T112755-dedb732edf28/summary.md) | ready | partial | #2, #3, #5 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [提交並合併 Willy-fox0405 組員登錄](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T215556-987f037454da/summary.md) | ready | partial | 無 |
 | 2026-12-03 | jerry-yu-abyss | collaboration | [新增 Willy-fox0405 組員](sessions/2026-12-03/jerry-yu-abyss/collaboration/20261203T215139-3f0741e04f76/summary.md) | ready | partial | 無 |
 | 2026-12-03 | jerry-yu-abyss | testing | [修正 Windows CI 工作導引路徑比對](sessions/2026-12-03/jerry-yu-abyss/testing/20261203T212805-1e88bbac2e6d/summary.md) | ready | partial | 無 |
