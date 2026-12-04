@@ -7,6 +7,7 @@ ready 代表摘要已備齊，並不表示任務已驗收或對話完整；完�
 
 | 日期（臺北） | 操作者 | 主題 | 對話標題／摘要 | 狀態 | 擷取 | Issue |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | jerry-yu-abyss | collaboration | [核對 PR20 合併並補存結尾與本次要求](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T121803-e0f965892024/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [補存 PR20 衝突修正推送與 CI 結果](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T115235-29b0cec61146/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [解決 PR20 與主線的對話索引衝突](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T114850-6992700227c0/summary.md) | ready | partial | #17 |
 | 2026-12-04 | jerry-yu-abyss | collaboration | [B 改為兩位共同負責人不分主副](sessions/2026-12-04/jerry-yu-abyss/collaboration/20261204T113959-cc54d00e8ba3/summary.md) | ready | partial | #3 |
