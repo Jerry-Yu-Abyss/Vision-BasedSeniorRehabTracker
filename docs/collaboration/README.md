@@ -15,7 +15,7 @@
 
 1. 提供本次操作者的 member ID 與 Issue 編號；以 [team.json](team.json) 核對，不從電腦帳號或 Git author 猜測身分。
 2. 讀取根目錄 `AGENTS.md`、`codex.md`、`README.md` 與本次 Issue 最新內容、負責人、驗收條件及討論。
-3. 檢查目前分支與未提交修改，保留既有工作。分支使用 `feature/<issue>-<slug>`，同一 Issue 的組員各用個人分支。
+3. 修改前依 [AGENTS.md 開工同步與協作防堵規則](../../AGENTS.md)檢查來源、分支、未提交修改與中途 Git 操作；成功 fetch，先同步個人遠端分支並整合最新主線，再開始修改。保留既有工作，分支使用 `feature/<issue>-<slug>`，同一 Issue 的組員各用個人分支；推送、送審及合併前再次核對遠端更新與最新驗證。
 4. 核對目前程式碼，再針對相關檔案查 Git 歷程：
 
 ```text
