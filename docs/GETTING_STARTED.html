@@ -83,8 +83,8 @@
   <header class="hero">
     <p class="eyebrow">高齡者復健動作紀錄與建議系統 · 組員入門</p>
     <h1>第一次使用指南</h1>
-    <p class="muted">從準備帳號、協作開發，到 Git 推送與同學審查。點選步驟，查看你與 Codex 各自要做的事。</p>
-    <div class="conventions"><span><strong>保存</strong> = commit + push</span><span><strong>合併</strong> = PR + 驗證 + 同學審查</span></div>
+    <p class="muted">從準備帳號、協作開發，到 Git 推送與 Jerry 最終核准。點選步驟，查看你與 Codex 各自要做的事。</p>
+    <div class="conventions"><span><strong>保存</strong> = commit + push</span><span><strong>合併</strong> = PR + 驗證 + Jerry 最終核准</span></div>
   </header>
   <div class="layout">
     <nav class="steps" aria-label="協作流程步驟">
@@ -245,10 +245,10 @@ git ls-remote --heads origin "refs/heads/feature/〈Issue編號〉-〈帳號〉-
 # push 失敗：回報本機已提交、遠端尚未保存。`
     },
     {
-      short:'PR 送審', phase:'合併 · 送審中', title:'建立 PR，請同學檢查這次修改',
-      human:'請另一位有寫入權限的組員審查；自己能說明修改目的、資料流與限制。',
+      short:'PR 送審', phase:'合併 · 送審中', title:'建立 PR，交由 Jerry 最終核准',
+      human:'交由 Jerry 最終核准；其他組員審查依需要安排，自己仍須能說明修改目的、資料流與限制。',
       agent:'建立或沿用以 master 為目標的 PR，列出實際驗證、限制、下一步與 Refs。',
-      evidence:'取得 PR 連結與實際狀態；驗收、必要 CI 與同學審查仍須完成。',
+      evidence:'取得 PR 連結與實際狀態；驗收、必要 CI 與 Jerry 最終核准仍須完成。',
       note:'建立 PR 表示送審。B 的部分成果用 Refs #3；兩部分都驗收後才關閉共同 #3，不提早 Closes #3。',
       detail:'給 Codex 的送審提示', caption:'預設先建立草稿 PR；準備好送審後再轉為可審查。',
       code:`我是〈member ID〉，請將 Issue #〈編號〉的這次成果交給同學審查。
@@ -258,8 +258,8 @@ git ls-remote --heads origin "refs/heads/feature/〈Issue編號〉-〈帳號〉-
 回報 PR 連結、CI 與審查狀態，等待必要條件完成。`
     },
     {
-      short:'合併主線', phase:'合併 · 條件完成後', title:'驗收、CI 與審查通過，才納入 master',
-      human:'確認驗收、必要 CI、討論處理與另一位組員審查都已完成。',
+      short:'合併主線', phase:'合併 · 條件完成後', title:'驗收與 CI 通過、Jerry 核准後納入 master',
+      human:'確認本次驗收、必要 CI、討論處理都已完成，並取得 Jerry 最終核准。',
       agent:'由具權限者合併 PR，核對 GitHub 的 merged 狀態並回報。',
       evidence:'GitHub 確認 PR 已合併到 master；本機主線另需安全更新。',
       note:'拖動看板不能取代審查與合併。整項 Issue 驗收已滿足，才由相應 PR 使用 Closes；部分工作維持 Refs。',
@@ -304,7 +304,7 @@ git pull --ff-only origin master
     el('master-node').dataset.present = master ? 'yes' : 'no';
     el('local-text').textContent = local ? '本次提交 B' : '尚無本次提交';
     el('remote-text').textContent = remote ? '本次提交 B ✓' : failed ? 'B 未到達 ✕' : '尚未推送 B';
-    el('master-text').textContent = master ? '已納入 B ✓' : step === 6 ? 'PR 等待驗收／CI／審查' : '尚未納入 B';
+    el('master-text').textContent = master ? '已納入 B ✓' : step === 6 ? 'PR 等待驗收／CI／Jerry 核准' : '尚未納入 B';
     el('push-options').hidden = step !== 5;
     el('push-ok').setAttribute('aria-pressed', String(!pushFailed));
     el('push-fail').setAttribute('aria-pressed', String(pushFailed));
