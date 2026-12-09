@@ -889,7 +889,9 @@ class WorkbenchApp(WorkflowView, tk.Tk):
         if not path.is_file():
             messagebox.showinfo("找不到文件", f"專案內尚無 {relative}", parent=self)
             return
-        if os.name == "nt":
+        if path.suffix.lower() in {".html", ".htm"}:
+            webbrowser.open(path.as_uri())
+        elif os.name == "nt":
             os.startfile(str(path))
         else:
             webbrowser.open(path.as_uri())

@@ -32,7 +32,7 @@ class WorkflowView:
         first = tk.Frame(self.page, bg="#e8f1fb", padx=14, pady=10)
         first.pack(fill="x", pady=(0, 12))
         self._label(first, "第一次使用？先完成安裝、取得專案與登入。", size=10, fg="#315d89").pack(side="left")
-        ttk.Button(first, text="第一次使用指南", command=lambda: self._open_local("docs/GETTING_STARTED.md")).pack(side="right")
+        ttk.Button(first, text="第一次使用指南", command=lambda: self._open_local("docs/GETTING_STARTED.html")).pack(side="right")
         if self._workflow_error:
             self._notice(self.page, self._workflow_error, error=True)
         form = tk.Frame(self.page, bg="#ffffff", padx=15, pady=12)
