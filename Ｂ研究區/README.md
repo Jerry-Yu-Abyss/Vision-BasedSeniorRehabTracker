@@ -25,8 +25,22 @@ B：根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{�
 | 更新日期 | 操作者 member ID | 主題／檔案連結 | 用途與來源 |
 | --- | --- | --- | --- |
 | 2026-12-11 | `jerry-yu-abyss` | [B 階段模型選型與深度學習連結建議](2026-12-11_B階段模型選型與深度學習連結建議.md) | B 階段開工順序、MediaPipe Full 主模型與 RTMPose 對照、環境檢查與規則引擎、深度學習核心貢獻設計；建議性質，待確認 |
+| 2026-12-11 | `jerry-yu-abyss` | [B 工作規劃](jerry-yu-abyss/2026-12-11_B工作規劃.md) | 依目前 A 需求安排介面、T1–T8 合成案例、三動作管線與 C 整合的交付順序；本次只規劃，個別分工尚未決定 |
 
 ## 工作進度
+
+### 2026-12-11｜Jerry 的 B 工作規劃
+
+- 操作者 member ID：`jerry-yu-abyss`
+- 對應 Issue／PR：Issue #3；本次尚未建立 PR
+- 階段：建議（規劃文件已完成，程式尚未實作）
+- 本次完成：依主線 `dd3a2c7` 與目前 Issue／研究文件整理交付順序、T2／T8 介面語意、驗收方式、共享檔案邊界及待決事項
+- 研究檔案：[B 工作規劃](jerry-yu-abyss/2026-12-11_B工作規劃.md)
+- 工作分支：`feature/3-jerry-yu-abyss-b-work-plan`，已包含本次 fetch 取得的主線
+- 驗證結果：文件內容、11 處本機相對連結及空白／差異檢查通過；未執行程式、模型或真人測試
+- 問題／待確認：依 Jerry 本次指示暫不決定兩人個別分工；介面形式、A／C 確認、課程要求與正式期限仍待確認
+- 下一步：確認交付邊界後，優先提供介面草案、T2／T8 合成資料與驗證器
+- 相關 commit／PR：[既有需求 PR #33](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/33)、[既有 B 建議 PR #34](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/34)；本次提交紀錄見[規劃分支](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/commits/feature/3-jerry-yu-abyss-b-work-plan)
 
 ### 2026-12-11｜B 階段開工建議
 
