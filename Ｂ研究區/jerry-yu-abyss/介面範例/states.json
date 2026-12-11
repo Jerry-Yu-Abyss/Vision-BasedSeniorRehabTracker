@@ -1,0 +1,93 @@
+[
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-state-ok",
+    "session_id": "synthetic-session-state-ok",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/state-ok；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T13:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "ok",
+    "duration_ms": 12000,
+    "events": [],
+    "summaries": [
+      {
+        "side": "right",
+        "confirmed_complete": 0,
+        "partial": 0,
+        "gap_segments": 0,
+        "actual_complete_total": 0
+      }
+    ],
+    "error": null
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-state-no_detection",
+    "session_id": "synthetic-session-state-no_detection",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/state-no_detection；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T13:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "no_detection",
+    "duration_ms": 12000,
+    "events": [],
+    "summaries": null,
+    "error": null
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-state-failed",
+    "session_id": "synthetic-session-state-failed",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/state-failed；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T13:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "failed",
+    "duration_ms": 12000,
+    "events": [],
+    "summaries": null,
+    "error": {
+      "code": "INPUT_READ_FAILED",
+      "message": "合成輸入讀取失敗；非真實執行結果"
+    }
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-state-cancelled",
+    "session_id": "synthetic-session-state-cancelled",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/state-cancelled；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T13:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "cancelled",
+    "duration_ms": 12000,
+    "events": [],
+    "summaries": null,
+    "error": null
+  }
+]

@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1.0-draft",
+  "record_id": "synthetic-t7",
+  "session_id": "synthetic-session-t7",
+  "subject_id": "synthetic-person-001",
+  "source": {
+    "kind": "synthetic",
+    "reference": "A/t7；人工合成，非真實模型輸出"
+  },
+  "started_at": "2026-12-10T12:00:00+08:00",
+  "exercise": "trunk_side_bend",
+  "sides": [
+    "left",
+    "right"
+  ],
+  "status": "limited",
+  "duration_ms": 12000,
+  "events": [
+    {
+      "kind": "gap",
+      "side": "left",
+      "start_ms": 1000,
+      "end_ms": 5000,
+      "reason": "occluded"
+    },
+    {
+      "kind": "complete",
+      "side": "right",
+      "start_ms": 6000,
+      "end_ms": 10000,
+      "reason": null
+    }
+  ],
+  "summaries": [
+    {
+      "side": "left",
+      "confirmed_complete": 0,
+      "partial": 0,
+      "gap_segments": 1,
+      "actual_complete_total": null
+    },
+    {
+      "side": "right",
+      "confirmed_complete": 1,
+      "partial": 0,
+      "gap_segments": 0,
+      "actual_complete_total": 1
+    }
+  ],
+  "error": null
+}
