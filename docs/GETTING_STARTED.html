@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>第一次使用指南｜專題協作工作台</title>
+  <style>
+    :root { color-scheme: light dark; --page:#f4f7fb; --surface:#fff; --text:#172b40; --muted:#52667b; --line:#d7e0e9; --soft:#eaf1f8; --accent:#176397; --accent-text:#fff; --note:#edf5fc; --error:#a82736; --focus:#b46d00; }
+    @media (prefers-color-scheme:dark) { :root { --page:#101820; --surface:#182431; --text:#e7eef5; --muted:#adbed0; --line:#3a4c60; --soft:#25384b; --accent:#80c8fa; --accent-text:#102635; --note:#203749; --error:#ffb1bb; --focus:#ffcd77; } }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--page); color:var(--text); font:1rem/1.7 system-ui,"Microsoft JhengHei",sans-serif; }
+    a { color:var(--accent); text-underline-offset:.2em; }
+    button,summary,a { -webkit-tap-highlight-color:transparent; }
+    button { font:inherit; cursor:pointer; }
+    button:disabled { cursor:default; opacity:.55; }
+    :focus-visible { outline:3px solid var(--focus); outline-offset:4px; }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:clamp(1.65rem,4vw,2.35rem); line-height:1.35; }
+    h2 { font-size:1.45rem; line-height:1.5; }
+    h3 { font-size:1.05rem; }
+    code { font-family:Consolas,"Cascadia Code",monospace; overflow-wrap:anywhere; }
+    strong { font-weight:650; }
+    .page { max-width:1160px; margin:auto; padding:2.5rem 1.5rem; }
+    .hero { display:grid; gap:.6rem; margin-bottom:1.5rem; }
+    .eyebrow,.muted { color:var(--muted); }
+    .eyebrow { font-size:.9rem; letter-spacing:.05em; }
+    .conventions { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; margin-top:.3rem; }
+    .conventions strong { color:var(--accent); }
+    .layout { display:grid; grid-template-columns:230px minmax(0,1fr); gap:1.5rem; align-items:start; }
+    .steps { display:grid; gap:.5rem; }
+    .steps button { display:flex; align-items:center; gap:.7rem; width:100%; text-align:left; border:1px solid var(--line); border-radius:.65rem; background:var(--surface); color:var(--text); padding:.75rem .9rem; }
+    .steps button[aria-pressed="true"] { color:var(--accent-text); background:var(--accent); border-color:var(--accent); }
+    .step-number { width:1.5rem; flex-shrink:0; font-variant-numeric:tabular-nums; }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:1rem; padding:1.5rem; min-width:0; display:grid; gap:1.3rem; }
+    .stage-heading { display:grid; gap:.45rem; }
+    .stage-meta { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; }
+    .badge { display:inline-block; background:var(--soft); border-radius:.35rem; padding:.15rem .55rem; font-size:.9rem; }
+    .progress { height:4px; background:var(--soft); }
+    .progress span { display:block; height:100%; background:var(--accent); }
+    .prep-flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.4rem; }
+    .prep-node { min-width:0; display:grid; gap:.5rem; align-content:start; }
+    .mark { height:4px; width:2rem; background:var(--accent); }
+    ul { margin:0; padding-left:1.2rem; }
+    li+li { margin-top:.4rem; }
+    .branch-map { display:grid; gap:1.2rem; }
+    .simulation { display:flex; flex-wrap:wrap; gap:.5rem .8rem; align-items:center; }
+    .branch-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:1.1rem; align-items:center; }
+    .branch-label { display:grid; gap:.2rem; min-width:0; }
+    .branch-label code,.legend { font-size:.9rem; color:var(--muted); }
+    .branch-track { position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:.75rem; min-height:4.4rem; }
+    .branch-track::before { content:""; position:absolute; height:2px; top:.44rem; left:.45rem; right:.45rem; background:var(--line); }
+    .branch-node { display:grid; gap:.4rem; justify-items:start; align-content:start; position:relative; min-width:0; }
+    .branch-node:last-child { justify-items:end; text-align:right; }
+    .dot { width:.95rem; height:.95rem; background:var(--muted); border-radius:50%; }
+    .branch-node[data-present="yes"] .dot { background:var(--accent); }
+    .branch-node[data-present="no"] .dot { background:var(--line); }
+    .branch-node[data-present="no"] .node-text { color:var(--muted); }
+    .legend { display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+    .actions { display:grid; gap:.9rem; margin:0; border-top:1px solid var(--line); padding-top:1.2rem; }
+    .actions>div { display:grid; grid-template-columns:5.4rem minmax(0,1fr); gap:.9rem; }
+    dt { font-weight:650; }
+    dd { margin:0; overflow-wrap:anywhere; }
+    .note { padding:.85rem 1rem; background:var(--note); border-radius:.5rem; }
+    .error { color:var(--error); font-weight:650; }
+    details { min-width:0; }
+    summary { cursor:pointer; width:fit-content; color:var(--accent); font-weight:650; }
+    .prompt { display:grid; gap:.65rem; margin-top:.8rem; }
+    pre { margin:0; padding:1rem; background:var(--soft); border-radius:.5rem; white-space:pre-wrap; overflow-wrap:anywhere; font: .94rem/1.7 Consolas,"Cascadia Code",monospace; }
+    .controls { display:flex; flex-wrap:wrap; gap:.65rem; }
+    .controls button { border:1px solid var(--line); border-radius:.5rem; padding:.55rem 1rem; background:var(--surface); color:var(--text); }
+    .controls .primary,.controls button[aria-pressed="true"] { color:var(--accent-text); background:var(--accent); border-color:var(--accent); }
+    .footer { margin-top:1.5rem; display:grid; gap:.6rem; color:var(--muted); font-size:.9rem; }
+    .links { display:flex; flex-wrap:wrap; gap:.5rem 1.2rem; }
+    [hidden] { display:none !important; }
+    @media (max-width:850px) { .layout { grid-template-columns:minmax(0,1fr); } .steps { grid-template-columns:repeat(4,minmax(0,1fr)); } .steps button { gap:.35rem; padding:.6rem; } }
+    @media (max-width:560px) { .page { padding:1.25rem .85rem; } .panel { padding:1.1rem; } .steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .prep-flow,.branch-row { grid-template-columns:minmax(0,1fr); } .branch-row { gap:.65rem; } .actions>div { grid-template-columns:minmax(0,1fr); gap:.2rem; } }
+    @media print { body { background:#fff; color:#111; } .page { max-width:none; padding:0; } .layout { display:block; } .steps,.controls { display:none; } .panel { border:0; padding:0; } }
+  </style>
+</head>
+<body>
+<main class="page" id="first-use-guide">
+  <header class="hero">
+    <p class="eyebrow">高齡者復健動作紀錄與建議系統 · 組員入門</p>
+    <h1>第一次使用指南</h1>
+    <p class="muted">從準備帳號、協作開發，到 Git 推送與 Jerry 最終核准。點選步驟，查看你與 Codex 各自要做的事。</p>
+    <div class="conventions"><span><strong>保存</strong> = commit + push</span><span><strong>合併</strong> = PR + 驗證 + Jerry 最終核准</span></div>
+  </header>
+  <div class="layout">
+    <nav class="steps" aria-label="協作流程步驟">
+      <button type="button" data-step="0" aria-pressed="true"><span class="step-number">1</span>首次準備</button>
+      <button type="button" data-step="1" aria-pressed="false"><span class="step-number">2</span>選擇任務</button>
+      <button type="button" data-step="2" aria-pressed="false"><span class="step-number">3</span>個人分支</button>
+      <button type="button" data-step="3" aria-pressed="false"><span class="step-number">4</span>開發與測試</button>
+      <button type="button" data-step="4" aria-pressed="false"><span class="step-number">5</span>本機 commit</button>
+      <button type="button" data-step="5" aria-pressed="false"><span class="step-number">6</span>推送 GitHub</button>
+      <button type="button" data-step="6" aria-pressed="false"><span class="step-number">7</span>PR 送審</button>
+      <button type="button" data-step="7" aria-pressed="false"><span class="step-number">8</span>合併主線</button>
+    </nav>
+    <article class="panel" aria-label="目前步驟內容">
+      <header class="stage-heading" aria-live="polite" aria-atomic="true">
+        <div class="stage-meta"><span class="badge" id="guide-phase">首次設定</span><span class="muted" id="guide-step-count">步驟 1 / 8</span></div>
+        <h2 id="guide-stage-title">準備自己的帳號、工具與專案</h2>
+      </header>
+      <div class="progress" aria-hidden="true"><span id="guide-progress" style="width:12.5%"></span></div>
+      <section id="guide-prep" class="prep-flow" aria-label="首次準備流程">
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>本人帳號</h3><ul><li>自己的 GitHub、Codex</li><li>接受專案協作者邀請</li><li>核對 team.json 的 member ID</li></ul></div>
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>開發工具</h3><ul><li>Git</li><li>Python 3.10+</li><li>Tcl/Tk（工作台需要）</li></ul></div>
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>本機專案</h3><ul><li>由 Codex 檢查、clone</li><li>已有專案先核對修改</li><li>雙擊 start_workbench.cmd</li></ul></div>
+      </section>
+      <section id="guide-selection" class="prep-flow" aria-label="開工必備三項資訊" hidden>
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>本人身分</h3><span>選擇自己的 member ID</span><span class="muted">不從電腦帳號或 Git 作者猜測</span></div>
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>本次 Issue</h3><span>核對範圍、負責人與驗收</span><span class="muted">選取任務不等於認領</span></div>
+        <div class="prep-node"><span class="mark" aria-hidden="true"></span><h3>所選環境</h3><code>.venvs/〈環境〉/Scripts/python.exe</code><span class="muted">使用工作台驗證的完整路徑</span></div>
+      </section>
+      <section id="guide-git" class="branch-map" aria-label="教學模擬：本機、GitHub 個人分支與主線的提交位置" hidden>
+        <div class="simulation"><span class="badge">教學模擬</span><span id="guide-file-state">工作目錄：尚未修改</span></div>
+        <div class="branch-row"><div class="branch-label"><strong>我的電腦</strong><code>feature/〈Issue〉-〈簡稱〉</code></div><div class="branch-track"><div class="branch-node"><span class="dot" aria-hidden="true"></span><span>基準 A</span></div><div class="branch-node" id="guide-local-node" data-present="no"><span class="dot" aria-hidden="true"></span><span class="node-text" id="guide-local-text">尚無本次提交</span></div></div></div>
+        <div class="branch-row"><div class="branch-label"><strong>GitHub 個人分支</strong><span class="muted">push 的目的地</span></div><div class="branch-track"><div class="branch-node"><span class="dot" aria-hidden="true"></span><span>共同起點 A</span></div><div class="branch-node" id="guide-remote-node" data-present="no"><span class="dot" aria-hidden="true"></span><span class="node-text" id="guide-remote-text">尚未推送 B</span></div></div></div>
+        <div class="branch-row"><div class="branch-label"><strong>GitHub 主線</strong><code>master</code></div><div class="branch-track"><div class="branch-node"><span class="dot" aria-hidden="true"></span><span>基準 A</span></div><div class="branch-node" id="guide-master-node" data-present="no"><span class="dot" aria-hidden="true"></span><span class="node-text" id="guide-master-text">尚未納入 B</span></div></div></div>
+        <div class="legend"><span>A：既有主線</span><span>B：本次提交</span><span>此圖不讀取或操作實際 Git</span></div>
+        <div id="guide-push-options" class="controls" role="group" aria-label="推送結果模擬" hidden><button type="button" id="guide-push-ok" aria-pressed="true">模擬成功</button><button type="button" id="guide-push-fail" aria-pressed="false">模擬失敗</button></div>
+      </section>
+      <dl class="actions" aria-label="本階段分工與完成證據">
+        <div><dt>你做</dt><dd id="guide-human">使用自己的帳號，依需要完成安裝、登入與授權。</dd></div>
+        <div><dt>Codex 做</dt><dd id="guide-agent">檢查工具與路徑；取得專案，讀取目前規範。</dd></div>
+        <div><dt>完成證據</dt><dd id="guide-evidence">能開啟專案資料夾與工作台。</dd></div>
+      </dl>
+      <p class="note" id="guide-note">已有本機專案：先核對來源、分支與未提交修改，再接續使用。</p>
+      <details id="guide-detail"><summary id="guide-detail-label">給 Codex 的首次準備提示</summary><div class="prompt"><p class="muted" id="guide-code-caption">將佔位文字替換為自己的資訊，再貼給 Codex。</p><pre><code id="guide-code">我第一次加入這個專案，不熟 Git 與 Python 環境。
+專案是 https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker 。
+請檢查 Git、Python 3.10+ 與 Tkinter，協助我取得專案。
+已有本機專案時先核對來源、分支與未提交修改，不覆蓋重抓。
+取得後讀 AGENTS.md、codex.md、README.md 及協作手冊。
+我的 member ID 是〈自己的 ID〉，本次處理 Issue #〈編號〉。</code></pre></div></details>
+      <div class="controls"><button type="button" id="guide-prev" disabled>上一步</button><button type="button" class="primary" id="guide-next">下一步：選擇任務</button></div>
+      <noscript><p class="note">此互動指南需要 JavaScript。你仍可閱讀上方首次準備流程，或開啟下方「文字版指南」查看全部步驟。</p></noscript>
+    </article>
+  </div>
+  <footer class="footer">
+    <p>本頁可離線閱讀。所有模擬只切換教學畫面，不會執行 Git、上傳檔案或建立 PR。</p>
+    <p>B 的兩位共同負責人 Jerry-Yu-Abyss、zion931029 共用 #3，各用個人分支與 PR；動作捕捉／輸出介面的個別分工、技術與期限仍待確認。</p>
+    <div class="links"><a href="GETTING_STARTED.md">文字版指南</a><a href="WORKBENCH.md">工作台手冊</a><a href="../codex.md">Codex 開發規範</a><a href="collaboration/README.md">協作手冊</a><a href="collaboration/TASKS.md">A／B／C 工作清單</a><a href="https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues" target="_blank" rel="noopener noreferrer">GitHub Issues（需連線）</a></div>
+    <p>這是開發協作工具，尚不是復健動作辨識應用程式；工具驗證不代表辨識準確度或臨床效果已驗證。最新分工與驗收以 GitHub Issues 為準。</p>
+  </footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const root = document.getElementById('first-use-guide');
+  const el = id => root.querySelector('#guide-' + id);
+  const stages = [
+    {
+      short:'首次準備', phase:'首次設定', title:'準備自己的帳號、工具與專案',
+      human:'使用自己的帳號，依需要完成安裝、登入與授權；member ID 不知道時詢問維護者。',
+      agent:'檢查 Git、Python 3.10+、Tkinter 與路徑；取得專案，讀取目前規範。',
+      evidence:'能開啟專案資料夾與工作台。',
+      note:'已有本機專案：先核對來源、分支與未提交修改，再接續使用；密碼與 token 不貼進聊天。',
+      detail:'給 Codex 的首次準備提示', caption:'將佔位文字替換為自己的資訊，再貼給 Codex。',
+      code:`我第一次加入這個專案，不熟 Git 與 Python 環境。
+專案是 https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker 。
+請檢查 Git、Python 3.10+ 與 Tkinter，協助我取得專案。
+已有本機專案時先核對來源、分支與未提交修改，不覆蓋重抓。
+取得後讀 AGENTS.md、codex.md、README.md 及協作手冊。
+我的 member ID 是〈自己的 ID〉，本次處理 Issue #〈編號〉。`
+    },
+    {
+      short:'選擇任務', phase:'每次開工', title:'工作台選三項，再把完整提示貼給 Codex',
+      human:'雙擊 start_workbench.cmd；選本人 member ID、實際 Issue、所需環境，按「我要開始」並複製提示。',
+      agent:'核對 Issue 負責人、範圍、驗收與最新討論，確認本次工作與環境。',
+      evidence:'完整開工提示已貼給 Codex，並收到實際執行結果。',
+      note:'「同步 GitHub」只更新工作台資料，不等於 git pull；產生／複製提示也不會自動執行。',
+      detail:'給 Codex 的開工提示', caption:'不確定環境時先說明工作內容，不必下載全部模型。',
+      code:`我是〈member ID〉，GitHub 帳號是〈自己的帳號〉，本次處理 Issue #〈編號〉。
+請先讀 AGENTS.md、codex.md、README.md、docs/collaboration/README.md 與最新 Issue。
+核對目前分支與未提交修改；只查相關檔案的 Git 修改紀錄。
+請使用工作台提示中的 .venvs/ Python 完整路徑，先核對 sys.executable。
+簡述本次範圍與驗證方式後開始工作。
+不用新建對話 session 或保存聊天逐字稿。`
+    },
+    {
+      short:'個人分支', phase:'協作開發', title:'在自己的工作分支開發',
+      human:'核對本次分支、Issue 與工作範圍；同一 Issue 多人開發時，各用個人分支。',
+      agent:'檢查工作目錄、fetch 遠端；保留既有修改，從最新 master 準備個人分支。',
+      evidence:'本機目前分支為 feature/〈Issue〉-〈簡稱〉；多人同卡可加入帳號。',
+      note:'遠端分支存在不代表本機已切換；有未提交修改先辨識、保存，再處理切換。B 的兩位組員共用 #3，各用分支與 PR。',
+      detail:'對應的 Git 檢查', caption:'教學指令；先替換佔位文字，已有適用工作分支時接續該分支。',
+      code:`git status --short --branch
+git fetch origin
+git branch --show-current
+
+# 僅在確認工作目錄與起點適合後建立。
+git switch -c "feature/〈Issue編號〉-〈帳號〉-〈簡稱〉" origin/master
+
+# 設定本人 Git 作者，只作用於目前儲存庫。
+git config user.name "〈自己的 GitHub 帳號或姓名〉"
+git config user.email "〈本人已驗證的 email 或 GitHub noreply 地址〉"`
+    },
+    {
+      short:'開發與測試', phase:'協作開發', title:'依 Issue 修改，留下實際驗證',
+      human:'核對成果、來源與限制；研究檔案放對應研究區，避免覆寫同學的檔案。',
+      agent:'使用所選 .venvs/ Python 完整路徑執行、安裝與測試，依實際改動驗證。',
+      evidence:'實際測試結果、失敗原因與未驗證項目皆可追溯。',
+      note:'程式碼變更需跑現有檢查；純文件核對內容與連結。套件裝在某個環境，不代表另一個 Python 也能使用。',
+      detail:'既有程式碼變更的驗證指令', caption:'PowerShell 示意；將佔位文字替換為工作台提供、位於 .venvs/ 內的 Python 絕對路徑。',
+      code:`$projectPython = "〈所選 Python 的完整絕對路徑〉"
+& $projectPython -c "import sys; print(sys.executable)"
+& $projectPython -m unittest discover -s tests -v
+& $projectPython tools/collab.py validate
+& $projectPython -m devworkbench --check
+git diff --check
+
+# 工具檢查不等於復健辨識準確度或臨床效果驗證。`
+    },
+    {
+      short:'本機 commit', phase:'保存 · 1 / 2', title:'commit：把選定修改記成電腦上的版本',
+      human:'說「保存」可交由 Codex 完成 commit 與 push；先核對本次修改與公開內容。',
+      agent:'檢查本次 diff、逐項加入檔案；核對全部暫存檔名，以繁體中文提交。',
+      evidence:'取得本機 commit SHA；此階段仍未保存到 GitHub。',
+      note:'不提交 token、病患資料、.venvs/、模型或本機設定；無新修改時不建立空 commit，仍須確認是否有待推送提交。',
+      detail:'commit 指令與中文訊息示例', caption:'教學指令；路徑、Issue 與訊息須替換為本次真實內容。',
+      code:`git diff -- "〈本次檔案〉"
+git add -- "〈本次檔案〉"
+git diff --cached --name-only
+# 核對全部暫存路徑只含本次內容，再逐項看 diff。
+# 若有他人的暫存內容，先交由 Codex 釐清。
+git diff --cached -- "〈本次檔案〉"
+git commit -m "類型：具體變更摘要（#〈Issue編號〉）" -m "Refs #〈Issue編號〉"
+git rev-parse HEAD
+
+# 人工標題與正文以繁體中文為主；既有歷史不重寫。`
+    },
+    {
+      short:'推送 GitHub', phase:'保存 · 2 / 2', title:'push：上傳到個人分支，再核對遠端提交',
+      human:'核對 Codex 回報的個人分支、commit 與遠端結果。',
+      agent:'push 個人分支，比較本機 HEAD 與遠端分支 SHA。',
+      evidence:'本機 HEAD SHA = 遠端個人分支 SHA，才回報「保存成功」。',
+      note:'push 到個人分支後，master 仍未納入修改；工作台登入、Codex 連接器與本機 Git 認證分開管理。',
+      detail:'push 與遠端核對指令', caption:'教學指令；分支名稱替換為本次已確認的個人工作分支。',
+      code:`git push -u origin "feature/〈Issue編號〉-〈帳號〉-〈簡稱〉"
+git rev-parse HEAD
+git ls-remote --heads origin "refs/heads/feature/〈Issue編號〉-〈帳號〉-〈簡稱〉"
+
+# 比較兩個 SHA，不只看「分支存在」。
+# push 失敗：回報本機已提交、遠端尚未保存。`
+    },
+    {
+      short:'PR 送審', phase:'合併 · 送審中', title:'建立 PR，交由 Jerry 最終核准',
+      human:'交由 Jerry 最終核准；其他組員審查依需要安排，自己仍須能說明修改目的、資料流與限制。',
+      agent:'建立或沿用以 master 為目標的 PR，列出實際驗證、限制、下一步與 Refs。',
+      evidence:'取得 PR 連結與實際狀態；驗收、必要 CI 與 Jerry 最終核准仍須完成。',
+      note:'建立 PR 表示送審。B 的部分成果用 Refs #3；兩部分都驗收後才關閉共同 #3，不提早 Closes #3。',
+      detail:'給 Codex 的送審提示', caption:'預設先建立草稿 PR；準備好送審後再轉為可審查。',
+      code:`我是〈member ID〉，請將 Issue #〈編號〉的這次成果交給同學審查。
+核對本次修改、公開內容、實際驗證與遠端提交。
+建立或沿用以 master 為目標的 PR，說明目的、驗證、限制與下一步。
+使用 Refs 連結部分成果，不提早關閉共同 Issue。
+回報 PR 連結、CI 與審查狀態，等待必要條件完成。`
+    },
+    {
+      short:'合併主線', phase:'合併 · 條件完成後', title:'驗收與 CI 通過、Jerry 核准後納入 master',
+      human:'確認本次驗收、必要 CI、討論處理都已完成，並取得 Jerry 最終核准。',
+      agent:'由具權限者合併 PR，核對 GitHub 的 merged 狀態並回報。',
+      evidence:'GitHub 確認 PR 已合併到 master；本機主線另需安全更新。',
+      note:'拖動看板不能取代審查與合併。整項 Issue 驗收已滿足，才由相應 PR 使用 Closes；部分工作維持 Refs。',
+      detail:'合併後的本機更新', caption:'僅在保留既有修改、確認可切換後執行；失敗交給 Codex 分析。',
+      code:`git status --short --branch
+git fetch origin
+
+# 確認工作目錄適合切換後更新本機主線。
+git switch master
+git pull --ff-only origin master
+
+# 推送、PR 已建立、PR 已合併須分別回報實際階段。`
+    }
+  ];
+  let step = 0;
+  let pushFailed = false;
+  const validStep = value => Number.isInteger(value) && value >= 0 && value < stages.length;
+  function render() {
+    const data = stages[step];
+    const failed = step === 5 && pushFailed;
+    el('phase').textContent = failed ? '保存 · 遠端尚未完成' : data.phase;
+    el('step-count').textContent = `步驟 ${step + 1} / ${stages.length}`;
+    el('stage-title').textContent = failed ? 'push 失敗：提交仍在電腦上' : data.title;
+    el('progress').style.width = ((step + 1) / stages.length * 100) + '%';
+    el('prep').hidden = step !== 0;
+    el('selection').hidden = step !== 1;
+    el('git').hidden = step < 2;
+    el('human').textContent = data.human;
+    el('agent').textContent = failed ? '檢查認證、網路與遠端更新；保留本機提交，釐清原因再重試。' : data.agent;
+    el('evidence').textContent = failed ? '本機已提交；遠端尚未保存。不得回報「保存成功」。' : data.evidence;
+    el('evidence').classList.toggle('error', failed);
+    el('note').textContent = failed ? '認證或權限錯誤：核對自己的帳號；non-fast-forward：先取得並理解遠端修改，交由 Codex 整合。' : data.note;
+    el('detail-label').textContent = data.detail;
+    el('code-caption').textContent = data.caption;
+    el('code').textContent = data.code;
+    el('file-state').textContent = step < 3 ? '工作目錄：尚未修改' : step === 3 ? '工作目錄：檔案已修改，驗證中' : '工作目錄：選定修改已記入提交 B';
+    const local = step >= 4;
+    const remote = step >= 5 && !failed;
+    const master = step >= 7;
+    el('local-node').dataset.present = local ? 'yes' : 'no';
+    el('remote-node').dataset.present = remote ? 'yes' : 'no';
+    el('master-node').dataset.present = master ? 'yes' : 'no';
+    el('local-text').textContent = local ? '本次提交 B' : '尚無本次提交';
+    el('remote-text').textContent = remote ? '本次提交 B ✓' : failed ? 'B 未到達 ✕' : '尚未推送 B';
+    el('master-text').textContent = master ? '已納入 B ✓' : step === 6 ? 'PR 等待驗收／CI／Jerry 核准' : '尚未納入 B';
+    el('push-options').hidden = step !== 5;
+    el('push-ok').setAttribute('aria-pressed', String(!pushFailed));
+    el('push-fail').setAttribute('aria-pressed', String(pushFailed));
+    el('prev').disabled = step === 0;
+    el('next').disabled = step === stages.length - 1 || failed;
+    el('next').textContent = failed ? '先完成推送再送審' : step === stages.length - 1 ? '流程結束' : '下一步：' + stages[step + 1].short;
+    root.querySelectorAll('[data-step]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.step) === step)));
+  }
+  function go(value) {
+    if (!validStep(value)) return;
+    step = value;
+    el('detail').open = false;
+    render();
+  }
+  root.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => go(Number(button.dataset.step))));
+  el('prev').addEventListener('click', () => go(step - 1));
+  el('next').addEventListener('click', () => { if (!el('next').disabled) go(step + 1); });
+  el('push-ok').addEventListener('click', () => { pushFailed = false; render(); });
+  el('push-fail').addEventListener('click', () => { pushFailed = true; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
