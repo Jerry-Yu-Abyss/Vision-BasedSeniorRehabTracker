@@ -5,6 +5,7 @@ so stopping a session must not depend on an uninterruptible driver call.
 """
 
 from datetime import datetime
+from contextlib import ExitStack
 import hashlib
 import importlib.metadata
 import json
@@ -18,7 +19,8 @@ import time
 import uuid
 
 from . import SCHEMA_VERSION, validate_record
-from .knee import COUNTER_VERSION, KneeCounter, KneeSettings
+from .knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings
+from .pose_focus import pose_focus_roi
 from .video import (MODEL_PATH, MODEL_URL, VideoAnalysis, create_pose_detector,
                     load_pose_runtime, measure_pose)
 
@@ -94,12 +96,15 @@ class FrameHealth:
             self.black_since = None
 
 
-def draw_pose(cv2, frame, landmarks, visibility):
+def draw_pose(cv2, frame, landmarks, visibility, side=None):
     if len(landmarks) != 1:
         return
     height, width = frame.shape[:2]
     points = {}
+    selected = {11,23,25,27,29,31} if side == 'left' else {12,24,26,28,30,32} if side == 'right' else set(range(33))
     for i, point in enumerate(landmarks[0]):
+        if i not in selected:
+            continue
         values = (point.x, point.y, point.visibility, point.presence)
         if all(v is not None and math.isfinite(v) for v in values) and min(values[2:]) >= visibility and 0 <= point.x <= 1 and 0 <= point.y <= 1:
             points[i] = (round(point.x * width), round(point.y * height))
@@ -111,7 +116,8 @@ def draw_pose(cv2, frame, landmarks, visibility):
 
 
 def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
-                   stop=None, progress=None, model_path=MODEL_PATH, max_frames=None):
+                   stop=None, progress=None, model_path=MODEL_PATH, max_frames=None,
+                   preparation=False, focus_region=None, use_focus_crop=False):
     """Synchronous core for the child process and opt-in hardware smoke tests.
 
     Only a normal stop returns a record. Capture/inference errors raise and
@@ -120,14 +126,22 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
     backend = backend or BACKENDS[0]
     settings = settings or KneeSettings()
     validate_camera_input(index, backend, side, subject_id, settings)
+    if focus_region is not None and (not isinstance(focus_region,(list,tuple)) or len(focus_region) != 4 or
+            not all(isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) for v in focus_region) or
+            not 0 <= focus_region[0] < focus_region[2] <= 1 or not 0 <= focus_region[1] < focus_region[3] <= 1):
+        raise ValueError('姿態裁切範圍須為有效的原圖比例座標')
     stop = stop if stop is not None else threading.Event()
     if stop.is_set():
         return None
     cv2, mp, model_bytes, model_hash = load_pose_runtime(model_path)
+    if preparation:
+        from .preparation import YoloObjects, PreparationTracker, assess_preparation, draw_objects, MODEL_SHA256 as YOLO_SHA
+        objects_model, tracker = YoloObjects(cv2), PreparationTracker()
     packets = queue.Queue(maxsize=1)
     capture_stop = threading.Event()
     reader = threading.Thread(target=_capture, args=(cv2, index, backend, packets, capture_stop), daemon=True)
     counter = KneeCounter(side, settings)
+    smoother = AngleSmoother(window=3 if settings.settle_ms > 0 else 1)
     health = FrameHealth()
     frames = pose_frames = usable_frames = 0
     first_at = None
@@ -136,9 +150,12 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
     started_at = datetime.now().astimezone().isoformat(timespec="seconds")
     reader.start()
     deadline = time.monotonic() + 30
+    region = crop_detector = region_size = None
     try:
-        with create_pose_detector(mp, model_bytes) as detector:
+        with create_pose_detector(mp, model_bytes) as detector, ExitStack() as crop_stack:
             while not stop.is_set() and (max_frames is None or frames < max_frames):
+                if preparation and stop.wait(.15):
+                    break
                 try:
                     frame, captured_at, error = packets.get(timeout=.1)
                 except queue.Empty:
@@ -153,16 +170,59 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                     first_at = captured_at
                 timestamp = max(last_ms + 1, round((captured_at - first_at) * 1000))
                 # A processing/capture gap must break an unfinished cycle.
-                if last_ms >= 0 and timestamp - last_ms > 1000:
+                if not preparation and last_ms >= 0 and timestamp - last_ms > 1000:
+                    smoother.reset()
                     counter.step(last_ms + 1, None, "keypoints_missing")
-                landmarks, angle, reason = measure_pose(cv2, mp, detector, frame, timestamp, side, settings)
-                phase = counter.step(timestamp, angle, reason)
+                height,width = frame.shape[:2]
+                if region_size is not None and region_size != (width,height):
+                    region = crop_detector = None
+                    crop_stack.close()
+                if focus_region is not None:
+                    region = (int(focus_region[0]*width), int(focus_region[1]*height),
+                              math.ceil(focus_region[2]*width), math.ceil(focus_region[3]*height))
+                    focus_region = None
+                    if region[2] <= region[0] or region[3] <= region[1]:
+                        region = None
+                region_size = (width,height)
+                region_used = region
+                if region is not None:
+                    if crop_detector is None:
+                        crop_detector = crop_stack.enter_context(create_pose_detector(mp,model_bytes))
+                    landmarks,angle,reason = measure_pose(cv2,mp,crop_detector,frame,timestamp,side,settings,region=region)
+                else:
+                    landmarks,angle,reason = measure_pose(cv2,mp,detector,frame,timestamp,side,settings)
+                report = None
+                if preparation:
+                    objects = objects_model.detect(frame)
+                    report, landmarks = assess_preparation(objects, landmarks, frame.shape[1], frame.shape[0], side, settings.visibility)
+                    if use_focus_crop:
+                        candidate_roi = pose_focus_roi(landmarks[0],width,height,side,settings.visibility,allow_other_side=True) if landmarks else None
+                        if candidate_roi is None:
+                            region = crop_detector = None
+                            crop_stack.close()
+                        elif region is None:
+                            region = candidate_roi
+                    report['focus_region'] = [region[0]/width,region[1]/height,region[2]/width,region[3]/height] if region else None
+                    report['inference_region'] = region_used
+                    report = tracker.update(report, timestamp, coordinate_context=(width,height,region_used))
+                    report['frame_age_ms'] = round((time.monotonic() - captured_at) * 1000)
+                    report['observed_at'] = captured_at
+                    angle = report['angle_deg']
+                    phase = '影像條件穩定，仍需人工確認接觸' if report['stable'] else '正在檢查準備影像'
+                else:
+                    if angle is None:
+                        region = crop_detector = None
+                        crop_stack.close()
+                    angle = smoother.push(angle)
+                    phase = counter.step(timestamp, angle, reason)
                 frames += 1
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None
                 last_ms = timestamp
                 if progress is not None and time.monotonic() - preview_at >= .15:
-                    draw_pose(cv2, frame, landmarks, settings.visibility)
+                    if preparation:
+                        draw_objects(cv2, frame, objects)
+                    draw_pose(cv2, frame, landmarks, settings.visibility, side)
                     h, w = frame.shape[:2]
                     scale = min(720 / w, 360 / h, 1)
                     thumb = cv2.resize(frame, (max(1, round(w * scale)), max(1, round(h * scale))))
@@ -172,10 +232,15 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                     progress(dict(png=png.tobytes(), frame=frames, time_ms=timestamp,
                                   angle=angle, phase=phase, reason=None if angle is not None else reason,
                                   people=len(landmarks), complete=sum(e['kind'] == 'complete' for e in counter.events),
+                                  preparation=report,
                                   fps=round(frames / max(.001, time.monotonic() - first_at), 1)))
                     preview_at = time.monotonic()
         if not frames:
             return None
+        if preparation:
+            return dict(kind='preparation', **tracker.latest,
+                        decoded_frames=frames, model_sha256=YOLO_SHA,
+                        model='YOLOX_s COCO + MediaPipe Full', images_saved=False)
         duration = max(last_ms + 1, round((time.monotonic() - first_at) * 1000))
         summary = counter.finish(duration)
         identity = uuid.uuid4().hex

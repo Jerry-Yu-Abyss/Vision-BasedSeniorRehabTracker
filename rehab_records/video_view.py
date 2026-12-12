@@ -7,14 +7,25 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .elbow import ElbowSettings
 from .knee import KneeSettings
 from .video import AnalysisCancelled, analyse_video, save_evidence
 
 
+VIDEO_SIDES = {"本人左側": "left", "本人右側": "right"}
+
+
 class VideoDialog(tk.Toplevel):
-    def __init__(self, parent, on_result):
+    def __init__(self, parent, on_result, *, exercise="knee_extension"):
+        if exercise not in ("knee_extension", "elbow_flexion_extension"):
+            raise ValueError("此動作尚未支援影片分析")
         super().__init__(parent)
-        self.title("伸膝影片分析｜試驗版")
+        self.exercise = exercise
+        self.is_elbow = exercise == "elbow_flexion_extension"
+        self.exercise_label = "屈伸肘" if self.is_elbow else "伸膝"
+        self.angle_label = "肘角" if self.is_elbow else "膝角"
+        self.settings_type = ElbowSettings if self.is_elbow else KneeSettings
+        self.title(f"{self.exercise_label}影片分析｜試驗版")
         self.geometry("820x740")
         self.minsize(740, 650)
         self.on_result = on_result
@@ -29,43 +40,54 @@ class VideoDialog(tk.Toplevel):
         self.review_windows = []
         body = ttk.Frame(self, padding=12)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="伸膝影片分析", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
-        ttk.Label(body, text="單人、活動側側拍，髖／膝／踝全程入鏡。參數為試驗值，須人工核對。", wraplength=760).pack(anchor="w", pady=(3,8))
+        joints = "肩、肘、腕" if self.is_elbow else "髖、膝、踝"
+        ttk.Label(body, text=f"{self.exercise_label}影片分析", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
+        ttk.Label(body, text=f"單人、活動側側拍，{joints}全程入鏡。參數為試驗值，須人工核對。",
+                  wraplength=760).pack(anchor="w", pady=(3,8))
         row = ttk.Frame(body)
         row.pack(fill="x")
         self.path = tk.StringVar()
-        ttk.Entry(row, textvariable=self.path).pack(side="left", fill="x", expand=True)
+        path_entry = ttk.Entry(row, textvariable=self.path)
+        path_entry.pack(side="left", fill="x", expand=True)
         self.browse = ttk.Button(row, text="選擇影片…", command=self.choose)
         self.browse.pack(side="right", padx=(6,0))
         fields = ttk.Frame(body)
         fields.pack(fill="x", pady=8)
         self.values = {}
-        self.inputs = []
-        entries = (("subject", "個案代碼", "test-person-001"),
-                   ("side", "本人側別", "本人右側"),
-                   ("start_angle", "起始角上限（度）", "100"),
-                   ("target_angle", "伸直目標角（度）", "155"),
-                   ("excursion", "啟動幅度（度）", "15"),
-                   ("visibility", "可見度下限", "0.65"),
-                   ("settle_ms", "階段穩定時間（毫秒）", "120"),
-                   ("started_at", "紀錄時間（預設分析時間）", datetime.now().astimezone().isoformat(timespec="seconds")))
+        self.inputs = [path_entry]
+        defaults = self.settings_type()
+        entries = [
+            ("subject", "個案代碼", "test-person-001"),
+            ("side", "本人活動側（必選）" if self.is_elbow else "本人側別", "" if self.is_elbow else "本人右側"),
+            ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）", f"{defaults.start_angle:g}"),
+            ("target_angle", "彎肘目標角上限（度）" if self.is_elbow else "伸直目標角（度）", f"{defaults.target_angle:g}"),
+            ("excursion", "啟動幅度（度）", f"{defaults.excursion:g}"),
+            ("visibility", "可見度下限", f"{defaults.visibility:g}"),
+            ("settle_ms", "階段穩定時間（毫秒）", str(defaults.settle_ms)),
+            ("started_at", "紀錄時間（預設分析時間）", datetime.now().astimezone().isoformat(timespec="seconds")),
+        ]
+        if self.is_elbow:
+            entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms)))
         for index, (key,label,default) in enumerate(entries):
             r,c=divmod(index,4)
             fields.columnconfigure(c,weight=1)
             ttk.Label(fields,text=label).grid(row=r*2,column=c,sticky="w",pady=(3,0))
             variable=tk.StringVar(value=default)
-            widget=ttk.Combobox(fields,textvariable=variable,values=["本人左側","本人右側"],state="readonly",width=20) if key=="side" else ttk.Entry(fields,textvariable=variable,width=20)
+            widget=ttk.Combobox(fields,textvariable=variable,values=tuple(VIDEO_SIDES),state="readonly",width=20) if key=="side" else ttk.Entry(fields,textvariable=variable,width=20)
             widget.grid(row=r*2+1,column=c,sticky="ew",padx=(0,8))
             self.values[key]=variable
             self.inputs.append(widget)
         self.confirmed=tk.BooleanVar(value=False)
-        self.confirm_button=ttk.Checkbutton(body,text="已確認影片為單人坐姿伸膝側拍，並選好本人活動側",variable=self.confirmed)
+        self.confirm_button=ttk.Checkbutton(body,text=f"已確認影片為單人坐姿{self.exercise_label}側拍，並選好本人活動側",variable=self.confirmed)
         self.confirm_button.pack(anchor="w")
-        self.preview=ttk.Label(body,text="分析時顯示影片與髖－膝－踝連線",anchor="center")
+        if self.is_elbow:
+            self.path.trace_add("write", self.clear_side)
+            self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
+        self.preview=ttk.Label(body,text=f"分析時顯示影片與{joints.replace('、', '－')}連線",anchor="center")
         self.preview.pack(fill="both",expand=True,pady=8)
         self.progress=ttk.Progressbar(body,mode="determinate")
         self.progress.pack(fill="x")
-        self.message=tk.StringVar(value="選擇本機影片後按開始；不會啟用即時鏡頭。")
+        self.message=tk.StringVar(value="選擇本機影片與本人活動側，勾選確認後開始分析。")
         ttk.Label(body,textvariable=self.message,wraplength=780).pack(anchor="w",pady=6)
         actions=ttk.Frame(body)
         actions.pack(fill="x")
@@ -82,8 +104,11 @@ class VideoDialog(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW",self.close)
         self.poll_id=self.after(60,self.poll)
 
+    def clear_side(self, *_):
+        self.values["side"].set("")
+
     def choose(self):
-        path=filedialog.askopenfilename(parent=self,title="選擇坐姿伸膝影片",filetypes=[("影片","*.mp4 *.avi *.mov *.mkv *.m4v"),("所有檔案","*.*")])
+        path=filedialog.askopenfilename(parent=self,title=f"選擇坐姿{self.exercise_label}影片",filetypes=[("影片","*.mp4 *.avi *.mov *.mkv *.m4v"),("所有檔案","*.*")])
         if path:
             self.path.set(path)
 
@@ -91,15 +116,21 @@ class VideoDialog(tk.Toplevel):
         if self.running or self.saving:
             return
         try:
+            side = VIDEO_SIDES.get(self.values["side"].get())
+            if side is None:
+                raise ValueError("請先選擇影片中活動的本人左側或右側")
             if not self.confirmed.get():
                 raise ValueError("請先核對側拍坐姿與本人活動側，勾選確認")
-            settings=KneeSettings(**{key:(int(self.values[key].get()) if key=="settle_ms" else float(self.values[key].get()))
-                                     for key in ("start_angle","target_angle","excursion","visibility","settle_ms")})
+            parameters = {key: float(self.values[key].get())
+                          for key in ("start_angle", "target_angle", "excursion", "visibility")}
+            parameters["settle_ms"] = int(self.values["settle_ms"].get())
+            if self.is_elbow:
+                parameters["hold_ms"] = int(self.values["hold_ms"].get())
+            settings = self.settings_type(**parameters)
             settings.validate()
             path=self.path.get()
             if not Path(path).is_file():
                 raise ValueError("請選擇存在的影片檔案")
-            side="left" if self.values['side'].get()=="本人左側" else "right"
             subject=self.values['subject'].get()
             stamp=self.values['started_at'].get()
         except ValueError as error:
@@ -126,7 +157,7 @@ class VideoDialog(tk.Toplevel):
 
         def worker():
             try:
-                result=analyse_video(path,side=side,subject_id=subject,settings=settings,
+                result=analyse_video(path,exercise=self.exercise,side=side,subject_id=subject,settings=settings,
                                      started_at=stamp,progress=preview,cancel=self.cancel_event)
                 self.completed.put((result,None))
             except Exception as error:
@@ -157,12 +188,17 @@ class VideoDialog(tk.Toplevel):
             self.preview.configure(image=self.photo,text="")
             self.progress.configure(value=100*item['frame']/item['total'] if item['total'] else 0)
             angle="未知" if item['angle'] is None else f"{item['angle']:.1f}°"
-            self.message.set(f"{item['time_ms']/1000:.1f} 秒 ｜ 角度 {angle} ｜ {item['phase']}" if not self.cancel_event.is_set() else "正在取消…")
+            self.message.set(f"{item['time_ms']/1000:.1f} 秒 ｜ {self.angle_label} {angle} ｜ {item['phase']}" if not self.cancel_event.is_set() else "正在取消…")
         try:
             result,error=self.completed.get_nowait()
         except queue.Empty:
             pass
         else:
+            # The final preview can arrive after this poll has checked the preview queue.
+            try:
+                self.previews.get_nowait()
+            except queue.Empty:
+                pass
             self.running=False
             if error is None and self.cancel_event.is_set():
                 error=AnalysisCancelled("已取消分析，未加入中途結果，原紀錄保留")
@@ -185,7 +221,7 @@ class VideoDialog(tk.Toplevel):
     def save_evidence(self):
         if self.analysis is None or self.saving:
             return
-        path=filedialog.asksaveasfilename(parent=self,title="儲存分析證據（含角度時間序列，不含影片）",defaultextension=".json",initialfile="伸膝分析證據.json",filetypes=[("JSON","*.json")])
+        path=filedialog.asksaveasfilename(parent=self,title="儲存分析證據（含角度時間序列，不含影片）",defaultextension=".json",initialfile=f"{self.exercise_label}分析證據.json",filetypes=[("JSON","*.json")])
         if path:
             self.saving=True
             self.evidence_button.configure(state="disabled")

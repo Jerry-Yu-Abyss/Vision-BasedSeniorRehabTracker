@@ -1,13 +1,16 @@
 """Tk live-preview dialog; all Tk state stays on the main thread."""
 
 import tkinter as tk
+import queue
+import threading
 from tkinter import ttk
 
 from .knee import KneeSettings
 from .live import BACKENDS, CameraSession, validate_camera_input
+from .camo_launcher import launch_camo
 
 REASONS = {"no_detection": "未偵測到人物", "keypoints_missing": "髖／膝／踝不完整或不可見",
-           "unreadable_view": "畫面有多人，無法判定對象"}
+           "unreadable_view": "畫面有多人，或腿部姿勢不適用坐姿伸膝判讀"}
 
 
 class LiveDialog(tk.Toplevel):
@@ -20,12 +23,20 @@ class LiveDialog(tk.Toplevel):
         self.can_start = can_start
         self.running = False
         self.session = None
+        self.focus_region = None
         self.closing = False
         self.photo = None
+        self.launching = False
+        self.launch_results = queue.Queue()
         body = ttk.Frame(self, padding=12)
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="Camo 即時姿態與伸膝", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
-        ttk.Label(body, text="先在 Camo Studio 確認手機畫面，再以單人、活動側側拍，讓髖／膝／踝完整入鏡。",
+        connection = ttk.Frame(body)
+        connection.pack(fill='x', pady=(5, 0))
+        self.camo_button = ttk.Button(connection, text='開啟 Camo Studio', command=self.open_camo)
+        self.camo_button.pack(side='left')
+        ttk.Label(connection, text='① 開啟 Camo → ② 手機連線並核對畫面 → ③ 開始即時分析').pack(side='left', padx=8)
+        ttk.Label(body, text="先在 Camo Studio 確認手機畫面，再以單人、活動側側拍（鏡頭約髖部高度），讓頭頂至雙腳與同側髖／膝／踝完整入鏡。",
                   wraplength=850).pack(anchor="w", pady=5)
         fields = ttk.Frame(body)
         fields.pack(fill="x")
@@ -75,13 +86,14 @@ class LiveDialog(tk.Toplevel):
 
     def set_running(self, running):
         self.running = running
+        self.camo_button.configure(state='disabled' if running or self.launching else 'normal')
         for widget in (*self.inputs, self.confirm_button, self.start_button):
             widget.configure(state="disabled" if running else "readonly" if isinstance(widget, ttk.Combobox) else "normal")
         for widget in (self.stop_button, self.cancel_button):
             widget.configure(state="normal" if running else "disabled")
 
     def start(self):
-        if self.running:
+        if self.running or self.launching:
             return
         try:
             if not self.can_start():
@@ -95,7 +107,11 @@ class LiveDialog(tk.Toplevel):
             settings = KneeSettings(**{key: float(self.values[key].get()) for key in
                 ('start_angle', 'target_angle', 'excursion', 'visibility')})
             validate_camera_input(index, backend, side, subject, settings)
-            self.session = CameraSession(index=index, backend=backend, side=side, subject_id=subject, settings=settings)
+            options = dict(index=index, backend=backend, side=side, subject_id=subject, settings=settings)
+            if self.focus_region is not None:
+                options['focus_region'] = self.focus_region
+            self.session = CameraSession(**options)
+            self.focus_region = None
         except Exception as error:
             self.message.set(f"無法開始：{error}")
             return
@@ -104,6 +120,21 @@ class LiveDialog(tk.Toplevel):
         self.metrics.set("角度 — ｜ 可確認完整 — ｜ 等待影像")
         self.set_running(True)
         self.message.set("正在連接 Camo 與載入模型；可隨時取消，請保持手機 App 開啟。")
+
+    def open_camo(self):
+        if self.running or self.launching:
+            return
+        self.launching = True
+        self.camo_button.configure(state='disabled')
+        self.start_button.configure(state='disabled')
+        self.message.set('正在開啟 Camo Studio…')
+
+        def worker():
+            try:
+                self.launch_results.put((launch_camo(), None))
+            except Exception as error:
+                self.launch_results.put((None, str(error)))
+        threading.Thread(target=worker, daemon=True).start()
 
     def stop(self):
         if self.running:
@@ -119,6 +150,16 @@ class LiveDialog(tk.Toplevel):
             self.message.set("正在取消並釋放鏡頭；不加入本場次，原有紀錄保留。")
 
     def poll(self):
+        try:
+            message, error = self.launch_results.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self.launching = False
+            self.camo_button.configure(state='normal')
+            self.start_button.configure(state='normal')
+            self.message.set(f'開啟失敗：{error}' if error else
+                f'{message}。請在手機開啟 Camo Camera 並完成配對，確認 Camo 預覽後回此視窗按「開始即時分析」。')
         if self.running:
             preview, outcome = self.session.poll()
             if preview is not None and self.session.stop_at is None:

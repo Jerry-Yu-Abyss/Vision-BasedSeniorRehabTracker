@@ -13,12 +13,17 @@ import time
 import uuid
 
 from . import SCHEMA_VERSION, validate_record
-from .knee import COUNTER_VERSION, KneeCounter, KneeSettings, knee_angle
+from .elbow import ELBOW_COUNTER_VERSION, ELBOW_POINTS, ElbowCounter, ElbowSettings, elbow_angle
+from .knee import (
+    AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings, knee_angle,
+    leg_is_near_vertical, pose_upright,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / ".models/pose-landmarker-full/pose_landmarker_full.task"
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
 MODEL_SHA256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
+VIDEO_EXERCISES = ("knee_extension", "elbow_flexion_extension")
 
 
 class AnalysisCancelled(Exception):
@@ -52,13 +57,30 @@ def create_pose_detector(mp, model_bytes):
     return mp.tasks.vision.PoseLandmarker.create_from_options(options)
 
 
-def measure_pose(cv2, mp, detector, frame, timestamp, side, settings):
+def measure_pose(cv2, mp, detector, frame, timestamp, side, settings, region=None,
+                 *, exercise="knee_extension"):
+    original = frame
+    if region is not None:
+        x1,y1,x2,y2 = region
+        frame = frame[y1:y2,x1:x2]
     result = detector.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,
         data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), timestamp)
     landmarks = result.pose_landmarks
+    if region is not None:
+        from .pose_focus import remap_crop_landmarks
+        height,width = original.shape[:2]
+        landmarks = [remap_crop_landmarks(pose,region,width,height) for pose in landmarks]
     reason = "no_detection" if not landmarks else "unreadable_view" if len(landmarks) > 1 else "keypoints_missing"
-    height, width = frame.shape[:2]
-    angle = knee_angle(landmarks[0], width, height, side, settings.visibility) if len(landmarks) == 1 else None
+    height, width = original.shape[:2]
+    if exercise == "elbow_flexion_extension":
+        angle = elbow_angle(landmarks[0], width, height, side, settings.visibility) if len(landmarks) == 1 else None
+        return landmarks, angle, reason
+
+    angle = (knee_angle(landmarks[0], width, height, side, settings.visibility)
+             if len(landmarks) == 1 and pose_upright(landmarks[0], side, settings.visibility) else None)
+    # A sit-to-stand can otherwise look like a full knee extension on return.
+    if angle is not None and leg_is_near_vertical(landmarks[0], width, height, side):
+        angle, reason = None, "unreadable_view"
     return landmarks, angle, reason
 
 
@@ -96,12 +118,53 @@ def save_evidence(analysis, path):
             temporary.unlink(missing_ok=True)
 
 
+def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name):
+    height, width = frame.shape[:2]
+    if len(landmarks) == 1 and len(landmarks[0]) > max(joint_ids):
+        positions = []
+        for index in joint_ids:
+            point = landmarks[0][index]
+            if point is None or not all(value is not None and math.isfinite(value) and 0 <= value <= 1
+                                        for value in (point.x, point.y)):
+                positions.append(None)
+                continue
+            position = (int(point.x * width), int(point.y * height))
+            positions.append(position)
+            cv2.circle(frame, position, 5, (0, 220, 255), -1)
+        color = (40, 180, 60) if angle is not None else (0, 130, 255)
+        for start, end in zip(positions, positions[1:]):
+            if start is not None and end is not None:
+                cv2.line(frame, start, end, color, 3)
+    measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
+    cv2.putText(frame, f"{timestamp/1000:.2f}s  {measurement}",
+                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .65, (0, 220, 255), 2)
+    scale = min(600 / width, 260 / height, 1)
+    thumb = cv2.resize(frame, (max(1, round(width * scale)), max(1, round(height * scale))))
+    return cv2.imencode(".png", thumb)[1].tobytes()
+
+
 def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
-                  model_path=MODEL_PATH, progress=None, cancel=None):
-    settings = settings or KneeSettings()
-    settings.validate()
+                  model_path=MODEL_PATH, progress=None, cancel=None, exercise="knee_extension"):
+    if exercise not in VIDEO_EXERCISES:
+        raise ValueError("本機影片分析目前支援伸膝與屈伸肘")
     if side not in ("left", "right") or not isinstance(subject_id, str) or not subject_id.strip():
         raise ValueError("請選本人側別，並填寫去識別個案代碼")
+    if exercise == "elbow_flexion_extension":
+        settings = ElbowSettings() if settings is None else settings
+        if not isinstance(settings, ElbowSettings):
+            raise ValueError("屈伸肘影片須使用肘角設定")
+        counter = ElbowCounter(side, settings)
+        counter_version, joint_name = ELBOW_COUNTER_VERSION, "elbow"
+        joint_ids = ELBOW_POINTS[side]
+        angle_definition = "2D pixel shoulder-elbow-wrist inner angle; degrees"
+    else:
+        settings = settings or KneeSettings()
+        if isinstance(settings, ElbowSettings):
+            raise ValueError("伸膝影片須使用膝角設定")
+        counter = KneeCounter(side, settings)
+        counter_version, joint_name = COUNTER_VERSION, "knee"
+        joint_ids = (23, 25, 27) if side == "left" else (24, 26, 28)
+        angle_definition = "2D pixel hip-knee-ankle inner angle; degrees"
     path = Path(path)
     if not path.is_file():
         raise ValueError("請選擇存在的本機影片檔案（不接受攝影機或網址）")
@@ -111,11 +174,11 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
     record = dict(schema_version=SCHEMA_VERSION, record_id="video-"+identity,
                   session_id="session-"+identity, subject_id=subject_id.strip(),
                   source=dict(kind="model", reference="pending"), started_at=started_at,
-                  exercise="knee_extension", sides=[side], status="no_detection",
+                  exercise=exercise, sides=[side], status="no_detection",
                   duration_ms=0, events=[], summaries=None, error=None)
     validate_record(record)
     cv2, mp, model_bytes, model_hash = load_pose_runtime(model_path)
-    counter = KneeCounter(side, settings)
+    smoother = AngleSmoother(window=3 if settings.settle_ms > 0 else 1)
     cap = cv2.VideoCapture(str(path))
     trace = []
     pose_frames = usable_frames = decoded = 0
@@ -141,29 +204,17 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                 if timestamp <= last_ms:
                     timestamp = max(last_ms + 1, round(decoded * 1000 / fps))
                     monotonic_pts = False
-                landmarks, angle, reason = measure_pose(cv2, mp, detector, frame, timestamp, side, settings)
+                landmarks, angle, reason = measure_pose(
+                    cv2, mp, detector, frame, timestamp, side, settings, exercise=exercise)
+                angle = smoother.push(angle)
                 pose_frames += bool(landmarks)
-                height, width = frame.shape[:2]
                 usable_frames += angle is not None
                 phase = counter.step(timestamp, angle, reason)
                 trace.append(dict(time_ms=timestamp, angle_deg=angle, reason=None if angle is not None else reason, phase=phase))
                 decoded += 1
                 last_ms = timestamp
                 if progress is not None and (time.monotonic() - last_preview >= .15):
-                    if len(landmarks) == 1:
-                        ids = (23,25,27) if side == "left" else (24,26,28)
-                        for a,b in zip(ids, ids[1:]):
-                            pa,pb = landmarks[0][a],landmarks[0][b]
-                            cv2.line(frame,(int(pa.x*width),int(pa.y*height)),(int(pb.x*width),int(pb.y*height)),
-                                     (40,180,60) if angle is not None else (0,130,255),3)
-                        for i in ids:
-                            p=landmarks[0][i]
-                            cv2.circle(frame,(int(p.x*width),int(p.y*height)),5,(0,220,255),-1)
-                    cv2.putText(frame, f"{timestamp/1000:.2f}s  knee={angle:.1f}" if angle is not None else f"{timestamp/1000:.2f}s  unavailable",
-                                (12,28),cv2.FONT_HERSHEY_SIMPLEX,.65,(0,220,255),2)
-                    scale=min(600/width,260/height,1)
-                    thumb=cv2.resize(frame,(max(1,round(width*scale)),max(1,round(height*scale))))
-                    png=cv2.imencode('.png',thumb)[1].tobytes()
+                    png = _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name)
                     progress(dict(frame=decoded,total=total,time_ms=timestamp,phase=phase,angle=angle,png=png))
                     last_preview=time.monotonic()
         if not decoded:
@@ -178,10 +229,10 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
             record.update(status="limited" if summary['gap_segments'] else "ok",
                           events=counter.events,summaries=[summary])
         record['duration_ms']=duration
-        metadata=dict(counter_version=COUNTER_VERSION,model="Pose Landmarker Full float16/1",model_url=MODEL_URL,model_sha256=model_hash,
+        metadata=dict(counter_version=counter_version,model="Pose Landmarker Full float16/1",model_url=MODEL_URL,model_sha256=model_hash,
                       video_sha256=file_sha256(path,cancel),video_filename=path.name,
                       packages={name:importlib.metadata.version(name) for name in ('mediapipe','opencv-contrib-python','numpy')},
-                      settings=settings.to_dict(),angle_definition="2D pixel hip-knee-ankle inner angle; degrees",
+                      settings=settings.to_dict(),angle_definition=angle_definition,
                       side=side,fps=fps,decoded_frames=decoded,pose_frames=pose_frames,usable_frames=usable_frames,
                       timestamp_basis="decoder_pts" if monotonic_pts else "decoder_pts_with_fps_fallback",
                       prototype=True)

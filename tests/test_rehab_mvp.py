@@ -67,6 +67,8 @@ class MVPFlowTests(unittest.TestCase):
         self.addCleanup(self.app.close)
 
     def prepare(self):
+        self.app.check_mode.set('manual')
+        self.app.set_check_mode()
         for variable in self.app.checks:
             variable.set("已核對")
 
@@ -132,6 +134,24 @@ class MVPFlowTests(unittest.TestCase):
         self.app.start_demo()
         self.assertFalse(self.app.running)
         self.assertIn("關閉目前的影片分析", self.app.message.get())
+
+    def test_elbow_video_opens_without_live_preparation_and_has_no_default_side(self):
+        self.app.subject.set("synthetic-elbow-test")
+        self.app.stamp.set(STAMP)
+        self.app.side.set("本人右側")
+        self.app.exercise.set(EXERCISE_NAMES["elbow_flexion_extension"])
+        self.app.change_exercise()
+        self.assertFalse(self.app.video_button.instate(["disabled"]))
+        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertTrue(all(variable.get() == "未核對" for variable in self.app.checks))
+
+        self.app.video_button.invoke()
+        dialog = self.app.viewer.video_dialog
+        self.assertEqual(dialog.exercise, "elbow_flexion_extension")
+        self.assertEqual(dialog.values["subject"].get(), "synthetic-elbow-test")
+        self.assertEqual(dialog.values["started_at"].get(), STAMP)
+        self.assertEqual(dialog.values["side"].get(), "")
+        self.assertFalse(dialog.confirmed.get())
 
     def test_empty_subject_or_bad_time_cannot_start(self):
         self.prepare()

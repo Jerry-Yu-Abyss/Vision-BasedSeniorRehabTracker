@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import validate_record
+from .gui import EXERCISE_NAMES, REASON_NAMES
 from .video import VideoAnalysis, file_sha256
 
 
@@ -209,7 +210,8 @@ class ReviewWindow(tk.Toplevel):
                     self.ready=True
                     for widget in (self.play_button,self.back,self.forward,self.scale):widget.configure(state='normal')
                     version=self.analysis.metadata.get('counter_version','舊版未標記')
-                    self.info.set(f"{self.analysis.metadata.get('video_filename','原影片')} ｜ 影片雜湊符合 ｜ 計次版本 {version} ｜ 不需重新推論")
+                    exercise = EXERCISE_NAMES[self.analysis.record['exercise']]
+                    self.info.set(f"{self.analysis.metadata.get('video_filename','原影片')} ｜ {exercise} ｜ 影片雜湊符合 ｜ 計次版本 {version}")
                     self.request(0)
                 elif kind=='error':
                     self.pause()
@@ -242,9 +244,14 @@ class ReviewWindow(tk.Toplevel):
         time_ms=item['time_ms']
         self.clock.set(f"{time_ms/1000:.3f} 秒 ｜ 第 {index+1}/{len(self.analysis.trace)} 格")
         angle='未知' if item['angle_deg'] is None else f"{item['angle_deg']:.1f}°"
+        angle_label = {"knee_extension": "膝角", "elbow_flexion_extension": "肘角"}.get(
+            self.analysis.record['exercise'], "角度")
+        reason = item.get('reason')
+        if item['angle_deg'] is None and isinstance(reason, str) and reason in REASON_NAMES:
+            angle += f"（{REASON_NAMES[reason]}）"
         counts=counts_at_time(self.analysis.record,time_ms)
         active=next((self.kind_name(e['kind']) for e in self.analysis.record['events'] if e['start_ms']<=time_ms<e['end_ms']),'無事件')
-        self.position.set(f"角度 {angle} ｜ {item['phase']} ｜ 目前區段：{active}\n截至此時已結算：完整 {counts['complete']}、部分 {counts['partial']}、缺漏 {counts['gap']}（影片最後一格之後結束的事件，須以總結果為準）")
+        self.position.set(f"{angle_label} {angle} ｜ {item['phase']} ｜ 目前區段：{active}\n截至此時已結算：完整 {counts['complete']}、部分 {counts['partial']}、缺漏 {counts['gap']}（影片最後一格之後結束的事件，須以總結果為準）")
         self.draw_chart()
         if self.playing:
             if index+1==len(self.analysis.trace):self.pause()

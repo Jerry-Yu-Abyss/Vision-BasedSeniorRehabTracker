@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+import queue
 import subprocess
 import tempfile
 import time
@@ -11,6 +12,41 @@ from unittest import mock
 
 from rehab_records import load_records
 from rehab_records.gui import EXAMPLES, EXERCISE_NAMES, RecordViewer
+from rehab_records.mvp import demo_record
+from rehab_records.video import VideoAnalysis
+from rehab_records.video_view import VideoDialog
+
+
+class VideoDialogPollTests(unittest.TestCase):
+    def test_final_preview_cannot_replace_completed_summary(self):
+        dialog = mock.Mock()
+        dialog.running = True
+        dialog.cancel_event.is_set.return_value = False
+        dialog.inputs = ()
+        dialog.previews = queue.Queue(maxsize=1)
+        dialog.saved = queue.Queue()
+        result = VideoAnalysis({"summaries": [
+            {"confirmed_complete": 4, "partial": 0, "gap_segments": 2},
+        ]}, {}, [])
+
+        completed = queue.Queue()
+        completed.put_nowait((result, None))
+
+        def take_completed():
+            outcome = completed.get_nowait()
+            # The worker sends the last preview after poll has checked for it.
+            dialog.previews.put_nowait(dict(png=b"preview", frame=9, total=10,
+                                           angle=160.0, time_ms=300, phase="伸膝中"))
+            return outcome
+
+        dialog.completed.get_nowait.side_effect = take_completed
+        with mock.patch("rehab_records.video_view.tk.PhotoImage"):
+            VideoDialog.poll(dialog)
+            self.assertIn("完整 4", dialog.message.set.call_args.args[0])
+            VideoDialog.poll(dialog)
+        self.assertIn("完整 4", dialog.message.set.call_args.args[0])
+        dialog.progress.configure.assert_called_once_with(value=100)
+        dialog.on_result.assert_called_once_with(result)
 
 
 class RecordViewerTests(unittest.TestCase):
@@ -130,6 +166,48 @@ class RecordViewerTests(unittest.TestCase):
         dialog.start()
         self.assertFalse(dialog.running)
         self.assertIn("無法開始",dialog.message.get())
+
+    def test_elbow_video_requires_side_and_passes_hold_to_analysis_and_review(self):
+        exercise = "elbow_flexion_extension"
+        dialog = self.viewer.open_video(exercise=exercise)
+        self.assertIsNone(self.viewer.open_video())
+        self.assertIs(self.viewer.video_dialog, dialog)
+        self.assertIn("再切換動作", self.viewer.feedback.get())
+        record = demo_record(exercise, ["left"], "synthetic-elbow-test", "2026-12-12T10:00:00+08:00", limited=False)
+        record["source"] = {"kind": "model", "reference": "mocked inference"}
+        result = VideoAnalysis(record, {"video_filename": "elbow.avi"}, [])
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("initial.avi", "elbow.avi"):
+                (Path(folder) / name).write_bytes(b"test")
+            dialog.path.set(str(Path(folder) / "initial.avi"))
+            dialog.values["side"].set("本人右側")
+            dialog.confirmed.set(True)
+            path = str(Path(folder) / "elbow.avi")
+            dialog.path.set(path)
+            self.assertEqual(dialog.values["side"].get(), "")
+            self.assertFalse(dialog.confirmed.get())
+            with mock.patch("rehab_records.video_view.analyse_video", return_value=result) as analyse:
+                dialog.confirmed.set(True)
+                dialog.start()
+                analyse.assert_not_called()
+                self.assertIn("本人左側或右側", dialog.message.get())
+                dialog.values["side"].set("本人左側")
+                self.assertFalse(dialog.confirmed.get())
+                dialog.confirmed.set(True)
+                dialog.values["hold_ms"].set("200")
+                dialog.start()
+                self.wait_video(dialog)
+            analyse.assert_called_once()
+            self.assertEqual(analyse.call_args.args, (path,))
+            self.assertEqual(analyse.call_args.kwargs["exercise"], exercise)
+            self.assertEqual(analyse.call_args.kwargs["side"], "left")
+            self.assertEqual(analyse.call_args.kwargs["settings"].hold_ms, 200)
+        self.assertEqual(self.viewer.records, [record])
+        self.assertTrue(dialog.review_button.instate(["!disabled"]))
+        with mock.patch("rehab_records.review.ReviewWindow") as review:
+            review.return_value.winfo_exists.return_value = False
+            dialog.review_button.invoke()
+            review.assert_called_once_with(dialog, result)
 
     def test_video_failure_then_retry_preserves_and_appends_record(self):
         from rehab_records.video import VideoAnalysis

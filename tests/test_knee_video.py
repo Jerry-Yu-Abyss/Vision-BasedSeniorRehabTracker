@@ -8,10 +8,11 @@ from types import SimpleNamespace
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from rehab_records import validate_record
-from rehab_records.knee import KneeCounter, KneeSettings, knee_angle
-from rehab_records.video import AnalysisCancelled, VideoAnalysis, analyse_video, file_sha256, save_evidence
+from rehab_records.knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings, knee_angle, pose_upright
+from rehab_records.video import AnalysisCancelled, VideoAnalysis, analyse_video, file_sha256, measure_pose, save_evidence
 
 
 class KneeCounterTests(unittest.TestCase):
@@ -97,8 +98,92 @@ class KneeCounterTests(unittest.TestCase):
         points[28].visibility=.1
         self.assertIsNone(knee_angle(points,640,480,'right',.65))
 
+    def test_pose_upright_rejects_inverted_skeleton_and_accepts_seated(self):
+        seated=[SimpleNamespace(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
+        for i,x,y in ((11,.6,.2),(23,.6,.5),(25,.42,.5),(27,.42,.85)):
+            seated[i]=SimpleNamespace(x=x,y=y,visibility=1,presence=1)
+        self.assertTrue(pose_upright(seated,'left',.65))
+        inverted=[SimpleNamespace(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
+        for i,x,y in ((11,.35,.72),(23,.50,.48),(25,.66,.35),(27,.55,.39)):
+            inverted[i]=SimpleNamespace(x=x,y=y,visibility=1,presence=1)
+        self.assertFalse(pose_upright(inverted,'left',.65))
+
+    def test_angle_smoother_suppresses_single_spike_and_resets_on_none(self):
+        smoother=AngleSmoother(window=3)
+        outputs=[smoother.push(v) for v in (90.0, 92.0, 175.0, 91.0, None, 160.0)]
+        self.assertEqual(outputs,[90.0, 92.0, 92.0, 92.0, None, 160.0])
+
+    def test_brief_transient_dropout_preserves_attempt_while_sustained_occlusion_is_gap(self):
+        # Brief 60ms dropout mid-attempt should not destroy a genuine complete cycle.
+        c=KneeCounter('left',KneeSettings(settle_ms=120,dropout_grace_ms=180))
+        for t,a in [(0,90),(150,90),(300,120),(450,120),(500,None),(530,None),
+                    (560,160),(680,160),(800,90),(950,90)]:
+            c.step(t,a)
+        summary=c.finish(1100)
+        self.assertEqual((summary['confirmed_complete'],summary['partial'],summary['gap_segments']),(1,0,0))
+        # Unobserved dropout cannot satisfy settle_ms across a 1-frame target spike.
+        c_spike=KneeCounter('left',KneeSettings(settle_ms=120,dropout_grace_ms=180))
+        for t,a in [(0,90),(150,90),(300,120),(450,120),(500,160),(530,None),
+                    (630,160),(660,120),(800,90),(950,90)]:
+            c_spike.step(t,a)
+        self.assertEqual(c_spike.finish(1100)['confirmed_complete'],0)
+        # Sustained occlusion >= dropout_grace_ms still records a gap and unknown total.
+        c_occ=KneeCounter('left',KneeSettings(settle_ms=120,dropout_grace_ms=180))
+        for t,a in [(0,90),(150,90),(300,120),(450,120),(500,None),(680,None),
+                    (720,160),(860,160),(1000,90),(1150,90)]:
+            c_occ.step(t,a)
+        occ=c_occ.finish(1300)
+        self.assertEqual((occ['confirmed_complete'],occ['gap_segments']),(0,1))
+        self.assertIsNone(occ['actual_complete_total'])
+
 
 class VideoBoundaryTests(unittest.TestCase):
+    def test_standing_cycle_is_excluded_before_five_seated_extensions(self):
+        def right_leg(hip, knee, ankle):
+            points = [SimpleNamespace(x=.5, y=.5, visibility=1, presence=1) for _ in range(33)]
+            for index, (x, y) in zip((12, 24, 26, 28), ((.65, .12), hip, knee, ankle)):
+                points[index].x, points[index].y = x, y
+            return points
+
+        # This thigh slopes 45 degrees or less in pixels, despite its larger
+        # normalized vertical displacement on a landscape image.
+        angled_thigh = right_leg((.65, .35), (.45, .60), (.48, .86))
+        seated = right_leg((.65, .50), (.45, .50), (.45, .85))
+        extended = right_leg((.65, .50), (.45, .50), (.22, .50))
+        standing = right_leg((.60, .30), (.60, .55), (.60, .85))
+        frame = SimpleNamespace(shape=(720, 1280, 3))
+        cv2, mp, detector = mock.Mock(COLOR_BGR2RGB=1), mock.Mock(), mock.Mock()
+        counter = KneeCounter("right")
+
+        def observe(points, timestamp):
+            detector.detect_for_video.return_value.pose_landmarks = [points]
+            _, angle, reason = measure_pose(cv2, mp, detector, frame, timestamp, "right", counter.settings)
+            counter.step(timestamp, angle, reason)
+            return angle, reason
+
+        observe(seated, 0)
+        observe(seated, 200)
+        self.assertIsNotNone(observe(angled_thigh, 300)[0])
+        # With angle-only inference, a sustained standing 180° followed by
+        # sitting again would satisfy the full motion cycle.
+        self.assertAlmostEqual(knee_angle(standing, 1280, 720, "right", .65), 180)
+        for timestamp in (400, 600, 800):
+            self.assertEqual(observe(standing, timestamp), (None, "unreadable_view"))
+        observe(seated, 1000)
+        observe(seated, 1200)
+        for repetition in range(5):
+            timestamp = 1400 + repetition * 800
+            observe(extended, timestamp)
+            observe(extended, timestamp + 200)
+            observe(seated, timestamp + 400)
+            observe(seated, timestamp + 600)
+
+        summary = counter.finish(5400)
+        self.assertEqual((summary["confirmed_complete"], summary["partial"], summary["gap_segments"]),
+                         (5, 0, 1))
+        self.assertEqual(counter.events[0]["reason"], "unreadable_view")
+        self.assertIsNone(summary["actual_complete_total"])
+
     def test_missing_input_does_not_open_camera(self):
         with self.assertRaisesRegex(ValueError,'本機影片'):
             analyse_video('0',side='right',subject_id='test')
@@ -124,7 +209,7 @@ class VideoBoundaryTests(unittest.TestCase):
             self.assertEqual(result.record['status'],'no_detection')
             self.assertIsNone(result.record['summaries'])
             self.assertEqual(result.metadata['decoded_frames'],8)
-            self.assertEqual(result.metadata['counter_version'],'knee-rule-0.2')
+            self.assertEqual(result.metadata['counter_version'],COUNTER_VERSION)
             self.assertTrue(updates)
             self.assertTrue(all(t['angle_deg'] is None for t in result.trace))
             evidence=Path(folder)/'evidence.json'

@@ -63,6 +63,7 @@ class RecordViewer(ttk.Frame):
         self.open_button.pack(side="left")
         self.video_dialog = None
         self.live_dialog = None
+        self.analysis_gate = lambda: True
         self.video_button = ttk.Button(toolbar, text="伸膝影片分析…", command=self.open_video)
         self.video_button.pack(side="left", padx=6)
         self.live_button = ttk.Button(toolbar, text="Camo 即時伸膝…", command=self.open_live)
@@ -195,18 +196,31 @@ class RecordViewer(ttk.Frame):
     def load_path(self, path):
         self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path)), "正在載入並驗證資料…")
 
-    def open_video(self):
+    def open_video(self, *, exercise="knee_extension"):
+        if not self.analysis_gate():
+            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
+            return
+        if self.busy:
+            self.feedback.set("紀錄正在讀寫，請完成後再開啟影片分析。")
+            return
         if self.live_dialog is not None and self.live_dialog.winfo_exists():
             self.feedback.set("請先關閉即時鏡頭，再使用影片分析。")
             self.live_dialog.lift()
             return
         if self.video_dialog is not None and self.video_dialog.winfo_exists():
+            message = ("目前的影片分析視窗已開啟。" if self.video_dialog.exercise == exercise
+                       else "請先關閉目前的影片分析，再切換動作。")
+            self.feedback.set(message)
             self.video_dialog.lift()
             return
         from .video_view import VideoDialog
-        self.video_dialog = VideoDialog(self.root, self.accept_video)
+        self.video_dialog = VideoDialog(self.root, self.accept_video, exercise=exercise)
+        return self.video_dialog
 
     def open_live(self):
+        if not self.analysis_gate():
+            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
+            return
         if self.busy:
             return
         if self.video_dialog is not None and self.video_dialog.winfo_exists():

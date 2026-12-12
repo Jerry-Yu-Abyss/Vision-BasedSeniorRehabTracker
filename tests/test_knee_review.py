@@ -8,6 +8,7 @@ import tempfile
 import time
 import tkinter as tk
 import unittest
+from unittest import mock
 
 from rehab_records import load_records
 from rehab_records.gui import EXAMPLES
@@ -53,6 +54,15 @@ class ReviewDataTests(unittest.TestCase):
     def test_record_file_is_not_treated_as_evidence(self):
         with self.assertRaisesRegex(ValueError,'分析證據'):
             load_evidence(EXAMPLES/'t2.json')
+
+    def test_elbow_review_frame_labels_missing_angle_and_reason(self):
+        analysis = make_analysis()
+        analysis.record["exercise"] = "elbow_flexion_extension"
+        analysis.trace[3]["reason"] = "keypoints_missing"
+        view = mock.Mock(analysis=analysis, playing=False)
+        with mock.patch("rehab_records.review.tk.PhotoImage"):
+            ReviewWindow.render(view, 3, b"preview")
+        self.assertIn("肘角 未知（關鍵點缺漏）", view.position.set.call_args.args[0])
 
 
 class ReviewVideoTests(unittest.TestCase):
@@ -114,7 +124,7 @@ class ReviewVideoTests(unittest.TestCase):
         self.assertIn('2.000',view.clock.get())
         view.request(3)
         wait_for(lambda:view.index==3)
-        self.assertIn('角度 未知',view.position.get())
+        self.assertIn('膝角 未知',view.position.get())
         view.events.selection_set('0')
         view.seek_event()
         wait_for(lambda:view.index==0)
