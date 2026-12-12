@@ -153,4 +153,14 @@ B：根據輔助設計利用視覺辨識模型{捕捉復健動作}並且規範{�
 - 相關 commit／PR：[修改紀錄](實際 commit 或 PR 網址)
 ```
 
+### 2026-12-12｜Camo 即時鏡頭與既有伸膝姿態串接
+
+- 操作者 member ID：`jerry-yu-abyss`（本次已確認 Jerry）；對應 Issue：#3。
+- 階段：已實作並驗證即時輸入、程序啟停與 GUI 小結；真人伸膝準確度仍待核對。
+- 本次完成：MSMF 鏡頭入口、即時骨架／膝角／伸膝階段、啟停取消、斷線／黑畫面／逾時恢復，以及正常停止小結接入既有 JSON 紀錄。
+- 研究檔案：[Camo 即時鏡頭試用與驗證範圍](jerry-yu-abyss/2026-12-12_Camo即時鏡頭試用.md)。
+- 驗證：178 項測試中 177 通過、1 因 Windows 符號連結權限略過；本機 Camo Full 推論、GUI 預覽／小結、停止／重開／取消實測及協作、環境、相依、文件連結與 diff 檢查通過。未自動保存原始影像，詳細範圍與限制見上列文件。
+- 保存範圍：依 Jerry 本次要求，將即時管線、介面、測試與文件提交並推送至目前個人分支；實際 commit 與遠端核對結果見 [Issue #3](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/3)。未要求建立 PR 或合併。
+- 下一步：真人完整側拍與循環的人工比對，維持 Refs #3。
+
 [返回專案首頁](../README.md) · [Codex 共用開發規範](../codex.md)

@@ -144,6 +144,19 @@ class MVPFlowTests(unittest.TestCase):
         self.assertIsNone(self.app.viewer.video_dialog)
         self.assertIn("無法開始", self.app.message.get())
 
+    def test_live_camera_receives_subject_side_and_blocks_parallel_demo(self):
+        self.prepare()
+        self.app.subject.set('synthetic-live-test')
+        self.app.side.set('本人左側')
+        self.app.start_live()
+        dialog = self.app.viewer.live_dialog
+        self.assertEqual(dialog.values['subject'].get(), 'synthetic-live-test')
+        self.assertEqual(dialog.values['side'].get(), '本人左側')
+        self.assertFalse(dialog.confirmed.get())
+        self.app.start_demo()
+        self.assertFalse(self.app.running)
+        self.assertIn('關閉目前的即時鏡頭', self.app.message.get())
+
     def test_preparation_and_history_footer_fit_default_window(self):
         self.root.deiconify()
         self.root.update()

@@ -25,6 +25,43 @@ class AnalysisCancelled(Exception):
     pass
 
 
+def load_pose_runtime(model_path=MODEL_PATH):
+    """Load the same pinned runtime and verified model for video and live input."""
+    try:
+        import cv2
+        import mediapipe as mp
+    except ImportError as error:
+        raise RuntimeError("目前 Python 缺少影片套件；請在 .venvs 內安裝 config/environments.json 的 knee-video 清單") from error
+    model_path = Path(model_path)
+    if not model_path.is_file():
+        raise ValueError("找不到 Full 模型，請在工作台下載 pose-landmarker-full 後再試")
+    model_bytes = model_path.read_bytes()
+    model_hash = hashlib.sha256(model_bytes).hexdigest()
+    if model_hash != MODEL_SHA256:
+        raise ValueError("Full 模型 SHA-256 不符，停止分析，請重新核對來源")
+    return cv2, mp, model_bytes, model_hash
+
+
+def create_pose_detector(mp, model_bytes):
+    # Passing bytes also supports Windows checkout paths containing Chinese.
+    options = mp.tasks.vision.PoseLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=model_bytes),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO, num_poses=2,
+        min_pose_detection_confidence=0.5, min_pose_presence_confidence=0.5,
+        min_tracking_confidence=0.5)
+    return mp.tasks.vision.PoseLandmarker.create_from_options(options)
+
+
+def measure_pose(cv2, mp, detector, frame, timestamp, side, settings):
+    result = detector.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,
+        data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), timestamp)
+    landmarks = result.pose_landmarks
+    reason = "no_detection" if not landmarks else "unreadable_view" if len(landmarks) > 1 else "keypoints_missing"
+    height, width = frame.shape[:2]
+    angle = knee_angle(landmarks[0], width, height, side, settings.visibility) if len(landmarks) == 1 else None
+    return landmarks, angle, reason
+
+
 @dataclass
 class VideoAnalysis:
     record: dict
@@ -77,18 +114,7 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                   exercise="knee_extension", sides=[side], status="no_detection",
                   duration_ms=0, events=[], summaries=None, error=None)
     validate_record(record)
-    try:
-        import cv2
-        import mediapipe as mp
-    except ImportError as error:
-        raise RuntimeError("目前 Python 缺少影片套件；請在 .venvs 內安裝 config/environments.json 的 knee-video 清單") from error
-    model_path = Path(model_path)
-    if not model_path.is_file():
-        raise ValueError("找不到 Full 模型，請在工作台下載 pose-landmarker-full 後再試")
-    model_bytes = model_path.read_bytes()
-    model_hash = hashlib.sha256(model_bytes).hexdigest()
-    if model_hash != MODEL_SHA256:
-        raise ValueError("Full 模型 SHA-256 不符，停止分析，請重新核對來源")
+    cv2, mp, model_bytes, model_hash = load_pose_runtime(model_path)
     counter = KneeCounter(side, settings)
     cap = cv2.VideoCapture(str(path))
     trace = []
@@ -103,13 +129,7 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
         if not math.isfinite(fps) or not 0 < fps <= 1000:
             raise ValueError("影片缺少有效影格率，無法建立可靠時間軸")
         total = int(total) if math.isfinite(total) and total > 0 else 0
-        options = mp.tasks.vision.PoseLandmarkerOptions(
-            # Native model-path loading fails on some Windows Unicode paths.
-            base_options=mp.tasks.BaseOptions(model_asset_buffer=model_bytes),
-            running_mode=mp.tasks.vision.RunningMode.VIDEO, num_poses=2,
-            min_pose_detection_confidence=0.5, min_pose_presence_confidence=0.5,
-            min_tracking_confidence=0.5)
-        with mp.tasks.vision.PoseLandmarker.create_from_options(options) as detector:
+        with create_pose_detector(mp, model_bytes) as detector:
             while True:
                 if cancel is not None and cancel.is_set():
                     raise AnalysisCancelled("已取消分析，原有紀錄保留")
@@ -121,13 +141,9 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                 if timestamp <= last_ms:
                     timestamp = max(last_ms + 1, round(decoded * 1000 / fps))
                     monotonic_pts = False
-                result = detector.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,
-                                                              data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), timestamp)
-                landmarks = result.pose_landmarks
+                landmarks, angle, reason = measure_pose(cv2, mp, detector, frame, timestamp, side, settings)
                 pose_frames += bool(landmarks)
-                reason = "no_detection" if not landmarks else "unreadable_view" if len(landmarks) > 1 else "keypoints_missing"
                 height, width = frame.shape[:2]
-                angle = knee_angle(landmarks[0], width, height, side, settings.visibility) if len(landmarks) == 1 else None
                 usable_frames += angle is not None
                 phase = counter.step(timestamp, angle, reason)
                 trace.append(dict(time_ms=timestamp, angle_deg=angle, reason=None if angle is not None else reason, phase=phase))

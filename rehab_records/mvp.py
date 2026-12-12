@@ -176,6 +176,8 @@ class RehabMVP:
         self.demo_button.pack(side="left")
         self.video_button = ttk.Button(actions, text="使用伸膝影片…", command=self.start_video)
         self.video_button.pack(side="left", padx=8)
+        self.live_button = ttk.Button(actions, text="Camo 即時伸膝…", command=self.start_live)
+        self.live_button.pack(side="left", padx=(0, 8))
         self.cancel_button = ttk.Button(actions, text="取消示範", command=self.cancel_demo, state="disabled")
         self.cancel_button.pack(side="left")
         self.history_button = ttk.Button(actions, text="查看紀錄與小結 →", command=lambda: self.notebook.select(self.history))
@@ -203,9 +205,10 @@ class RehabMVP:
         self.points.set(points)
         self.sequence.set(sequence)
         self.tip.set(tip)
-        self.support.set("伸膝可另使用本機影片分析；參數為試驗值，須人工核對。" if key == "knee_extension"
+        self.support.set("伸膝可使用本機影片或 Camo 即時分析；參數為試驗值，須人工核對。" if key == "knee_extension"
                          else "此動作目前提供合成示範與紀錄查詢；影片辨識尚未接入。")
         self.video_button.configure(state="normal" if key == "knee_extension" and not self.running else "disabled")
+        self.live_button.configure(state="normal" if key == "knee_extension" and not self.running else "disabled")
         self.check_changed()
         self.draw_guide()
 
@@ -253,6 +256,10 @@ class RehabMVP:
             self.message.set("請先完成並關閉目前的影片分析，再開始新的場次。")
             self.viewer.video_dialog.lift()
             return False
+        if self.viewer.live_dialog is not None and self.viewer.live_dialog.winfo_exists():
+            self.message.set("請先完成並關閉目前的即時鏡頭，再開始新的場次。")
+            self.viewer.live_dialog.lift()
+            return False
         return True
 
     def set_running(self, running):
@@ -261,6 +268,7 @@ class RehabMVP:
             widget.configure(state="disabled" if running else ("readonly" if isinstance(widget, ttk.Combobox) else "normal"))
         self.demo_button.configure(state="disabled" if running else "normal")
         self.video_button.configure(state="normal" if not running and self.exercise_key() == "knee_extension" else "disabled")
+        self.live_button.configure(state="normal" if not running and self.exercise_key() == "knee_extension" else "disabled")
         self.cancel_button.configure(state="normal" if running else "disabled")
         # Keep one operation active so a background import cannot replace a new result.
         self.notebook.tab(self.history, state="disabled" if running else "normal")
@@ -330,3 +338,16 @@ class RehabMVP:
         if self.running:
             self.cancel_demo()
         self.viewer.close()
+
+    def start_live(self):
+        if self.running or self.exercise_key() != "knee_extension" or not self.prepared():
+            return
+        if not self.subject.get().strip():
+            self.message.set("無法開始：請填寫去識別個案代碼")
+            return
+        self.viewer.open_live()
+        dialog = self.viewer.live_dialog
+        dialog.values['subject'].set(self.subject.get().strip())
+        dialog.values['side'].set(self.side.get())
+        dialog.confirmed.set(False)
+        self.message.set("已開啟 Camo 即時伸膝。請在即時畫面核對單人側拍與本人活動側；停止後到紀錄頁查看。")

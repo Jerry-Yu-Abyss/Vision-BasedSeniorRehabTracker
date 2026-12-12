@@ -62,8 +62,11 @@ class RecordViewer(ttk.Frame):
         self.open_button = ttk.Button(toolbar, text="開啟 JSON…", command=self.open_file)
         self.open_button.pack(side="left")
         self.video_dialog = None
+        self.live_dialog = None
         self.video_button = ttk.Button(toolbar, text="伸膝影片分析…", command=self.open_video)
         self.video_button.pack(side="left", padx=6)
+        self.live_button = ttk.Button(toolbar, text="Camo 即時伸膝…", command=self.open_live)
+        self.live_button.pack(side="left")
         self.export_button = ttk.Button(toolbar, text="匯出目前清單…", command=self.save_file, state="disabled")
         self.export_button.pack(side="right")
         self.source = tk.StringVar(value="尚未載入資料")
@@ -135,6 +138,11 @@ class RecordViewer(ttk.Frame):
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     def close(self):
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.live_dialog.close()
+            if self.live_dialog.winfo_exists():
+                self.root.after(100, self.close)
+                return
         if self.video_dialog is not None and self.video_dialog.winfo_exists():
             if self.video_dialog.running or self.video_dialog.saving:
                 self.video_dialog.close()
@@ -148,8 +156,11 @@ class RecordViewer(ttk.Frame):
     def task(self, operation, success, message):
         if self.busy:
             return
+        if self.live_dialog is not None and self.live_dialog.winfo_exists() and self.live_dialog.running:
+            self.feedback.set("請先停止即時分析，再讀寫紀錄。")
+            return
         self.busy = True
-        for button in (self.open_button, self.demo_button, self.export_button, self.video_button):
+        for button in (self.open_button, self.demo_button, self.export_button, self.video_button, self.live_button):
             button.configure(state="disabled")
         self.feedback.set(message)
         self.feedback_label.configure(foreground="#586b7c")
@@ -171,6 +182,7 @@ class RecordViewer(ttk.Frame):
             self.open_button.configure(state="normal")
             self.demo_button.configure(state="normal")
             self.video_button.configure(state="normal")
+            self.live_button.configure(state="normal")
             if error is not None:
                 self.feedback.set(f"操作失敗：{error}。原有紀錄已保留，可重新選擇檔案。")
                 self.feedback_label.configure(foreground="#b32d2e")
@@ -184,11 +196,35 @@ class RecordViewer(ttk.Frame):
         self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path)), "正在載入並驗證資料…")
 
     def open_video(self):
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.feedback.set("請先關閉即時鏡頭，再使用影片分析。")
+            self.live_dialog.lift()
+            return
         if self.video_dialog is not None and self.video_dialog.winfo_exists():
             self.video_dialog.lift()
             return
         from .video_view import VideoDialog
         self.video_dialog = VideoDialog(self.root, self.accept_video)
+
+    def open_live(self):
+        if self.busy:
+            return
+        if self.video_dialog is not None and self.video_dialog.winfo_exists():
+            self.feedback.set("請先關閉影片分析，再開啟即時鏡頭。")
+            self.video_dialog.lift()
+            return
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.live_dialog.lift()
+            return
+        from .live_view import LiveDialog
+        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy)
+
+    def accept_live(self, result):
+        self.set_records([*self.records, result.record], result.metadata['source_label'])
+        self.table.selection_set(str(len(self.visible)-1))
+        self.table.see(str(len(self.visible)-1))
+        self.show_selection()
+        self.feedback.set("即時伸膝分析已加入清單；請核對結果，再匯出 JSON 保存。")
 
     def accept_video(self, result):
         record = result.record
