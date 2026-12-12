@@ -21,6 +21,31 @@
       "description": "MediaPipe 與 OpenCV CPU 原型環境及 Pose Landmarker Lite。僅提供選配，不代表專題已選定模型或通過準確度驗證。",
       "packages": ["mediapipe==1.2.3", "opencv-contrib-python==5.1.0.95"],
       "models": ["pose-landmarker-lite"]
+    },
+    {
+      "id": "knee-video",
+      "title": "伸膝影片驗證原型",
+      "description": "本次伸膝影片試驗：MediaPipe Full 與 OpenCV；不代表臨床驗證或正式技術定案。",
+      "packages": [
+        "mediapipe==1.2.3",
+        "opencv-contrib-python==5.1.0.95"
+      ],
+      "models": [
+        "pose-landmarker-full"
+      ]
+    },
+    {
+      "id": "yolo-preparation",
+      "title": "YOLO 準備檢查（選配）",
+      "description": "YOLOX_s 僅辨識椅子，結合 MediaPipe 腿部幾何提供椅高相對適配參考；不量測座面公分、承重或腳底接觸。",
+      "packages": [
+        "mediapipe==1.2.3",
+        "opencv-contrib-python==5.1.0.95"
+      ],
+      "models": [
+        "pose-landmarker-full",
+        "yolox-s-coco"
+      ]
     }
   ],
   "models": [
@@ -33,6 +58,28 @@
       "size_bytes": 5777746,
       "source": "https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker",
       "license": "請參考官方模型卡與來源頁面的使用條款",
+      "optional": true
+    },
+    {
+      "id": "pose-landmarker-full",
+      "title": "Pose Landmarker Full（影片原型）",
+      "filename": "pose_landmarker_full.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+      "sha256": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+      "size_bytes": 9398198,
+      "source": "https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker",
+      "license": "Apache-2.0；官方文件連結之 Full 模型卡：https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Full；本次下載固定 Google Storage float16/1",
+      "optional": true
+    },
+    {
+      "id": "yolox-s-coco",
+      "title": "YOLOX_s 椅子辨識（試驗）",
+      "filename": "object_detection_yolox_2022nov.onnx",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/object_detection_yolox/object_detection_yolox_2022nov.onnx",
+      "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "size_bytes": 35858002,
+      "source": "https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/object_detection_yolox",
+      "license": "Apache-2.0；OpenCV Zoo YOLOX 目錄 LICENSE",
       "optional": true
     }
   ]

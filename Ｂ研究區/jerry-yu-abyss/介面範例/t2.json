@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1.0-draft",
+  "record_id": "synthetic-t2",
+  "session_id": "synthetic-session-t2",
+  "subject_id": "synthetic-person-001",
+  "source": {
+    "kind": "synthetic",
+    "reference": "A/t2；人工合成，非真實模型輸出"
+  },
+  "started_at": "2026-12-10T10:00:00+08:00",
+  "exercise": "knee_extension",
+  "sides": [
+    "right"
+  ],
+  "status": "limited",
+  "duration_ms": 12000,
+  "events": [
+    {
+      "kind": "complete",
+      "side": "right",
+      "start_ms": 0,
+      "end_ms": 3000,
+      "reason": null
+    },
+    {
+      "kind": "partial",
+      "side": "right",
+      "start_ms": 4000,
+      "end_ms": 6000,
+      "reason": "target_not_reached"
+    },
+    {
+      "kind": "gap",
+      "side": "right",
+      "start_ms": 7000,
+      "end_ms": 10000,
+      "reason": "occluded"
+    }
+  ],
+  "summaries": [
+    {
+      "side": "right",
+      "confirmed_complete": 1,
+      "partial": 1,
+      "gap_segments": 1,
+      "actual_complete_total": null
+    }
+  ],
+  "error": null
+}

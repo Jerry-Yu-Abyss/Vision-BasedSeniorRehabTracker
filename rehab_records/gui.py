@@ -1,0 +1,353 @@
+"""Interactive viewer for the B record contract; all Tk updates stay on the UI thread."""
+
+from copy import deepcopy
+from pathlib import Path
+import queue
+import threading
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from . import export_records, load_records, validate_records
+
+
+EXERCISE_NAMES = {"knee_extension": "坐姿膝關節伸直",
+                  "elbow_flexion_extension": "坐姿單側屈伸肘",
+                  "trunk_side_bend": "坐姿軀幹側彎"}
+SIDE_NAMES = {"left": "本人左側", "right": "本人右側", "unknown": "側別未知"}
+STATUS_NAMES = {"ok": "可判讀", "limited": "有缺漏", "no_detection": "未偵測到",
+                "failed": "處理失敗", "cancelled": "已取消"}
+REASON_NAMES = {"occluded": "關鍵部位遮擋", "keypoints_missing": "關鍵點缺漏",
+                "unreadable_view": "視角無法判讀", "no_detection": "未偵測到人物",
+                "incomplete_cycle": "循環尚未結束", "target_not_reached": "未達目標便返回"}
+EXAMPLES = Path(__file__).resolve().parents[1] / "Ｂ研究區" / "jerry-yu-abyss" / "介面範例"
+DEMOS = {"同日不同動作（T8）": "t8-records.json", "側彎分側缺漏（T7）": "t7-side-specific.json",
+         "零次、未偵測到、失敗與取消": "states.json"}
+ALL = "全部"
+
+
+def display_count(value):
+    return "未知" if value is None else str(value)
+
+
+class RecordViewer(ttk.Frame):
+    def __init__(self, root, parent=None):
+        super().__init__(parent if parent is not None else root, padding=10)
+        self.root = root
+        self.records = []
+        self.visible = []
+        self.busy = False
+        self.closed = False
+        self.results = queue.Queue()
+        self.pack(fill="both", expand=True)
+        root.title("復健動作紀錄｜影片驗證版")
+        root.geometry(f"{min(1120, root.winfo_screenwidth()-60)}x{min(740, root.winfo_screenheight()-120)}")
+        root.minsize(900, 620)
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure(".", font=("Microsoft JhengHei UI", 10), background="#f5f7fb")
+        style.configure("Title.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#19364b")
+        style.configure("Metric.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#116d78")
+        style.configure("Treeview", rowheight=24, background="white", fieldbackground="white")
+        style.configure("Treeview.Heading", padding=4, font=("Microsoft JhengHei UI", 10, "bold"))
+        style.map("Treeview", background=[("selected", "#d8edef")], foreground=[("selected", "#19364b")])
+        ttk.Label(self, text="復健動作紀錄", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
+        toolbar = ttk.Frame(self)
+        toolbar.pack(fill="x")
+        self.demo = tk.StringVar(value=next(iter(DEMOS)))
+        self.demo_box = ttk.Combobox(toolbar, textvariable=self.demo, values=list(DEMOS), state="readonly", width=30)
+        self.demo_box.pack(side="left")
+        self.demo_button = ttk.Button(toolbar, text="載入範例", command=self.load_demo)
+        self.demo_button.pack(side="left", padx=6)
+        self.open_button = ttk.Button(toolbar, text="開啟 JSON…", command=self.open_file)
+        self.open_button.pack(side="left")
+        self.video_dialog = None
+        self.live_dialog = None
+        self.analysis_gate = lambda: True
+        self.video_button = ttk.Button(toolbar, text="伸膝影片分析…", command=self.open_video)
+        self.video_button.pack(side="left", padx=6)
+        self.live_button = ttk.Button(toolbar, text="Camo 即時伸膝…", command=self.open_live)
+        self.live_button.pack(side="left")
+        self.export_button = ttk.Button(toolbar, text="匯出目前清單…", command=self.save_file, state="disabled")
+        self.export_button.pack(side="right")
+        self.source = tk.StringVar(value="尚未載入資料")
+        ttk.Label(self, textvariable=self.source, wraplength=1040, foreground="#946018").pack(anchor="w", pady=(6, 6))
+
+        filters = ttk.LabelFrame(self, text="查詢條件", padding=6)
+        filters.pack(fill="x")
+        self.filters = {}
+        self.boxes = {}
+        for column, (key, label) in enumerate((("subject", "個案代碼"), ("date", "紀錄日期"),
+                                                ("exercise", "動作"), ("side", "本人側別"))):
+            filters.columnconfigure(column, weight=1)
+            ttk.Label(filters, text=label).grid(row=0, column=column, sticky="w")
+            variable = tk.StringVar(value=ALL)
+            box = ttk.Combobox(filters, textvariable=variable, values=[ALL], state="readonly", width=24)
+            box.grid(row=1, column=column, sticky="ew", padx=(0, 8), pady=(4, 0))
+            box.bind("<<ComboboxSelected>>", lambda event: self.apply_filters())
+            self.filters[key], self.boxes[key] = variable, box
+        ttk.Button(filters, text="清除條件", command=self.reset_filters).grid(row=1, column=4)
+
+        self.match_label = tk.StringVar(value="尚無紀錄，請載入範例或 JSON。")
+        ttk.Label(self, textvariable=self.match_label).pack(anchor="w", pady=(6, 4))
+        table_frame = ttk.Frame(self)
+        table_frame.pack(fill="x")
+        columns = ("date", "exercise", "side", "status", "complete", "gap")
+        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=3, selectmode="browse")
+        for key, title, width in zip(columns, ("日期／時間", "動作", "本人側別", "狀態", "可確認完整", "缺漏段"),
+                                     (190, 230, 170, 110, 110, 90)):
+            self.table.heading(key, text=title)
+            self.table.column(key, width=width, minwidth=75, stretch=True)
+        self.table.pack(side="left", fill="x", expand=True)
+        scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
+        scroll.pack(side="right", fill="y")
+        self.table.configure(yscrollcommand=scroll.set)
+        self.table.bind("<<TreeviewSelect>>", self.show_selection)
+
+        self.selected_title = tk.StringVar(value="選擇一筆紀錄查看結果")
+        ttk.Label(self, textvariable=self.selected_title, font=("Microsoft JhengHei UI", 11, "bold")).pack(anchor="w", pady=(8, 4))
+        cards = ttk.Frame(self)
+        cards.pack(fill="x")
+        self.metrics = {}
+        for column, (key, title) in enumerate((("confirmed_complete", "可確認完整（次）"), ("partial", "部分完成（次）"),
+                                               ("gap_segments", "缺漏（段）"), ("actual_complete_total", "實際完整總數（次）"))):
+            cards.columnconfigure(column, weight=1)
+            card = ttk.LabelFrame(cards, text=title, padding=6)
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 8))
+            self.metrics[key] = tk.StringVar(value="—")
+            ttk.Label(card, textvariable=self.metrics[key], style="Metric.TLabel").pack(anchor="w")
+        self.notice = tk.StringVar(value="")
+        ttk.Label(self, textvariable=self.notice, foreground="#9a5017", wraplength=1040).pack(anchor="w", pady=4)
+        detail_frame = ttk.LabelFrame(self, text="事件與來源", padding=6)
+        detail_frame.pack(fill="both", expand=True)
+        self.detail = tk.Text(detail_frame, height=3, wrap="word", font=("Microsoft JhengHei UI", 10),
+                              background="white", relief="flat", state="disabled")
+        self.detail.pack(side="left", fill="both", expand=True)
+        detail_scroll = ttk.Scrollbar(detail_frame, command=self.detail.yview)
+        detail_scroll.pack(side="right", fill="y")
+        self.detail.configure(yscrollcommand=detail_scroll.set)
+        self.feedback = tk.StringVar(value="就緒。可載入紀錄，或選擇伸膝影片進行試驗分析。")
+        self.feedback_label = ttk.Label(self, textvariable=self.feedback, wraplength=1040)
+        self.feedback_label.pack(anchor="w", pady=(6, 0))
+        self.feedback_label.pack_configure(side="bottom", fill="x", before=detail_frame)
+        if parent is not None:
+            self.configure(padding=10)
+            for widget in self.winfo_children():
+                if isinstance(widget, ttk.Label):
+                    widget.pack_configure(pady=3)
+        self.poll_id = root.after(50, self.poll)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def close(self):
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.live_dialog.close()
+            if self.live_dialog.winfo_exists():
+                self.root.after(100, self.close)
+                return
+        if self.video_dialog is not None and self.video_dialog.winfo_exists():
+            if self.video_dialog.running or self.video_dialog.saving:
+                self.video_dialog.close()
+                self.root.after(100,self.close)
+                return
+            self.video_dialog.close()
+        self.closed = True
+        self.root.after_cancel(self.poll_id)
+        self.root.destroy()
+
+    def task(self, operation, success, message):
+        if self.busy:
+            return
+        if self.live_dialog is not None and self.live_dialog.winfo_exists() and self.live_dialog.running:
+            self.feedback.set("請先停止即時分析，再讀寫紀錄。")
+            return
+        self.busy = True
+        for button in (self.open_button, self.demo_button, self.export_button, self.video_button, self.live_button):
+            button.configure(state="disabled")
+        self.feedback.set(message)
+        self.feedback_label.configure(foreground="#586b7c")
+
+        def worker():
+            try:
+                self.results.put((success, operation(), None))
+            except Exception as error:
+                self.results.put((success, None, str(error)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def poll(self):
+        try:
+            success, result, error = self.results.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self.busy = False
+            self.open_button.configure(state="normal")
+            self.demo_button.configure(state="normal")
+            self.video_button.configure(state="normal")
+            self.live_button.configure(state="normal")
+            if error is not None:
+                self.feedback.set(f"操作失敗：{error}。原有紀錄已保留，可重新選擇檔案。")
+                self.feedback_label.configure(foreground="#b32d2e")
+            else:
+                success(result)
+            self.export_button.configure(state="normal" if self.visible else "disabled")
+        if not self.closed:
+            self.poll_id = self.root.after(50, self.poll)
+
+    def load_path(self, path):
+        self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path)), "正在載入並驗證資料…")
+
+    def open_video(self, *, exercise="knee_extension"):
+        if not self.analysis_gate():
+            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
+            return
+        if self.busy:
+            self.feedback.set("紀錄正在讀寫，請完成後再開啟影片分析。")
+            return
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.feedback.set("請先關閉即時鏡頭，再使用影片分析。")
+            self.live_dialog.lift()
+            return
+        if self.video_dialog is not None and self.video_dialog.winfo_exists():
+            message = ("目前的影片分析視窗已開啟。" if self.video_dialog.exercise == exercise
+                       else "請先關閉目前的影片分析，再切換動作。")
+            self.feedback.set(message)
+            self.video_dialog.lift()
+            return
+        from .video_view import VideoDialog
+        self.video_dialog = VideoDialog(self.root, self.accept_video, exercise=exercise)
+        return self.video_dialog
+
+    def open_live(self):
+        if not self.analysis_gate():
+            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
+            return
+        if self.busy:
+            return
+        if self.video_dialog is not None and self.video_dialog.winfo_exists():
+            self.feedback.set("請先關閉影片分析，再開啟即時鏡頭。")
+            self.video_dialog.lift()
+            return
+        if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            self.live_dialog.lift()
+            return
+        from .live_view import LiveDialog
+        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy)
+
+    def accept_live(self, result):
+        self.set_records([*self.records, result.record], result.metadata['source_label'])
+        self.table.selection_set(str(len(self.visible)-1))
+        self.table.see(str(len(self.visible)-1))
+        self.show_selection()
+        self.feedback.set("即時伸膝分析已加入清單；請核對結果，再匯出 JSON 保存。")
+
+    def accept_video(self, result):
+        record = result.record
+        self.set_records([*self.records, record], result.metadata['video_filename'])
+        self.table.selection_set(str(len(self.visible)-1))
+        self.table.see(str(len(self.visible)-1))
+        self.show_selection()
+        self.feedback.set("影片分析已加入清單；請核對結果，再匯出 JSON 保存。")
+
+    def load_demo(self):
+        self.load_path(EXAMPLES / DEMOS[self.demo.get()])
+
+    def open_file(self):
+        path = filedialog.askopenfilename(parent=self.root, title="開啟復健紀錄", filetypes=[("JSON 紀錄", "*.json")])
+        if path:
+            self.load_path(path)
+
+    def set_records(self, records, source):
+        validate_records(records)
+        self.records = deepcopy(records)
+        kinds = {r["source"]["kind"] for r in records}
+        label = "合成示範資料，非真實辨識結果" if kinds == {"synthetic"} else "含模型來源紀錄，來源真實性須另外核對"
+        if not records:
+            label = "空白紀錄檔"
+        self.source.set(f"{label} ｜ {Path(source).name}")
+        options = {
+            "subject": sorted({r["subject_id"] for r in records}),
+            "date": sorted({r["started_at"][:10] for r in records}),
+            "exercise": [EXERCISE_NAMES[key] for key in EXERCISE_NAMES if any(r["exercise"] == key for r in records)],
+            "side": [SIDE_NAMES[key] for key in ("left", "right") if any(key in r["sides"] for r in records)],
+        }
+        for key, values in options.items():
+            self.boxes[key].configure(values=[ALL, *values])
+        self.reset_filters()
+        self.feedback.set(f"已載入 {len(records)} 筆紀錄，格式驗證通過。")
+        self.feedback_label.configure(foreground="#116d78")
+
+    def reset_filters(self):
+        for variable in self.filters.values():
+            variable.set(ALL)
+        self.apply_filters()
+
+    def apply_filters(self):
+        values = {key: variable.get() for key, variable in self.filters.items()}
+        self.visible = [record for record in self.records
+                        if (values["subject"] in (ALL, record["subject_id"]))
+                        and (values["date"] in (ALL, record["started_at"][:10]))
+                        and (values["exercise"] in (ALL, EXERCISE_NAMES[record["exercise"]]))
+                        and (values["side"] == ALL or any(SIDE_NAMES[s] == values["side"] for s in record["sides"]))]
+        self.table.delete(*self.table.get_children())
+        for index, record in enumerate(self.visible):
+            complete = "／".join(str(s["confirmed_complete"]) for s in record["summaries"]) if record["summaries"] is not None else "—"
+            gaps = sum(e["kind"] == "gap" for e in record["events"]) if record["summaries"] is not None else "—"
+            self.table.insert("", "end", iid=str(index), values=(record["started_at"].replace("T", " "),
+                              EXERCISE_NAMES[record["exercise"]], "／".join(SIDE_NAMES[s] for s in record["sides"]),
+                              STATUS_NAMES[record["status"]], complete, gaps))
+        self.match_label.set(f"符合 {len(self.visible)} 筆／共 {len(self.records)} 筆；雙側完整數依側別欄順序顯示。")
+        self.export_button.configure(state="normal" if self.visible and not self.busy else "disabled")
+        if self.visible:
+            self.table.selection_set("0")
+        self.show_selection()
+
+    def show_selection(self, event=None):
+        selected = self.table.selection()
+        record = self.visible[int(selected[0])] if selected else None
+        for variable in self.metrics.values():
+            variable.set("—")
+        self.notice.set("")
+        self.selected_title.set("沒有符合條件的紀錄" if self.records else "請載入範例或 JSON 紀錄")
+        text = "調整查詢條件，或開啟其他紀錄檔。"
+        if record:
+            self.selected_title.set(f"{EXERCISE_NAMES[record['exercise']]} ｜ {STATUS_NAMES[record['status']]} ｜ {record['subject_id']}")
+            summaries = record["summaries"]
+            if summaries is not None:
+                summaries = [s for s in summaries if self.filters["side"].get() in (ALL, SIDE_NAMES[s["side"]])]
+                for key, variable in self.metrics.items():
+                    variable.set("／".join((("左 " if s["side"] == "left" else "右 ") if len(summaries) > 1 else "") + display_count(s[key]) for s in summaries))
+                if any(s["actual_complete_total"] is None for s in summaries):
+                    self.notice.set("有無法判定片段；實際完整總數未知，不能據此認定次數減少。")
+            else:
+                self.notice.set("本筆沒有有效小結；「—」表示未提供結果，不代表正常零次。")
+            lines = [f"紀錄：{record['record_id']}　場次：{record['session_id']}",
+                     f"開始：{record['started_at']}　片長：{record['duration_ms'] / 1000:g} 秒",
+                     f"來源：{record['source']['reference']}"]
+            if record["error"]:
+                lines.append(f"處理錯誤：{record['error']['code']} — {record['error']['message']}")
+            for index, item in enumerate(record["events"], 1):
+                kind = {"complete": "完整完成", "partial": "部分完成", "gap": "無法判定"}[item["kind"]]
+                lines.append(f"{index}. {item['start_ms']/1000:g}–{item['end_ms']/1000:g} 秒　{SIDE_NAMES[item['side']]}　{kind}　{REASON_NAMES.get(item['reason'], '')}")
+            if not record["events"]:
+                lines.append("沒有已結算事件。")
+            text = "\n".join(lines)
+        self.detail.configure(state="normal")
+        self.detail.delete("1.0", "end")
+        self.detail.insert("1.0", text)
+        self.detail.configure(state="disabled")
+
+    def save_file(self):
+        if not self.visible or self.busy:
+            return
+        path = filedialog.asksaveasfilename(parent=self.root, title="匯出目前清單（整檔替換）", defaultextension=".json", filetypes=[("JSON 紀錄", "*.json")], initialfile="復健紀錄.json")
+        if path:
+            snapshot = deepcopy(self.visible)
+            self.task(lambda: export_records(snapshot, path),
+                      lambda _: self.feedback.set(f"已匯出 {len(snapshot)} 筆至 {path}；可用「開啟 JSON」重新讀取。"), "正在驗證並匯出…")
+
+
+def launch(path=None):
+    from .mvp import RehabMVP
+    root = tk.Tk()
+    RehabMVP(root, path)
+    root.mainloop()

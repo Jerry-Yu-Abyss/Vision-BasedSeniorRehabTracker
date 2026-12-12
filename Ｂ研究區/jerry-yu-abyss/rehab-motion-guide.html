@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>坐姿復健動作示意｜錄影前練習</title>
+<style>
+:root{--ink:#183d44;--muted:#526970;--teal:#087e87;--pale:#e8f4f3;--line:#d6e3e4;--orange:#995113;--red:#a33735;--blue:#43748d}
+*{box-sizing:border-box}body{margin:0;background:#f5f8f7;color:var(--ink);font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;line-height:1.65}
+main{max-width:1260px;margin:auto;padding:30px 28px 60px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:20px}
+.eyebrow{font-size:13px;letter-spacing:.15em;color:var(--teal);font-weight:700;margin:0}h1{font-size:clamp(25px,3vw,38px);letter-spacing:.025em;margin:3px 0 4px;line-height:1.35}h2{font-size:21px;margin:0 0 10px}h3{font-size:16px;margin:14px 0 6px}p{margin:6px 0}.sub{color:var(--muted);font-size:14px}.tag{padding:5px 12px;background:var(--pale);border-radius:24px;color:#225c62;font-size:13px;white-space:nowrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+button,select,input{font:inherit}button,select{min-height:44px;border:1px solid #b6cfd0;background:white;color:var(--ink);border-radius:9px;padding:8px 13px}button{cursor:pointer}button:hover{background:var(--pale)}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #e2a846;outline-offset:3px}button[aria-selected=true],.primary{background:var(--teal);color:white;border-color:var(--teal)}button.primary:hover{background:#096b73}.tabs button{font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:22px}
+.stage-card,.reading-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}.stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px 20px 5px}.stage-head h2{font-size:17px;margin:0}.stage{background:linear-gradient(180deg,#f4faf9,#fff);position:relative}.stage svg{display:block;width:100%;height:auto;max-height:430px;min-height:240px}.phase-label{margin:0 20px 8px;font-size:17px;font-weight:700}.cue{min-height:50px;color:var(--muted);font-size:14px;margin:0 20px 12px}.joint-label{font-size:15px;font-weight:700;fill:#245a63;paint-order:stroke;stroke:white;stroke-width:5px}.scene-small{font-size:14px;fill:#53696c}.actor-line{stroke-linecap:round;stroke-linejoin:round;fill:none}.joint{fill:#fff;stroke:var(--teal);stroke-width:4}
+.controls{padding:14px 20px 18px;border-top:1px solid var(--line)}.button-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.button-row label{font-size:13px;display:flex;align-items:center;gap:6px}.button-row select{padding:5px 7px;min-height:40px}.scrub-label{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:10px 0 0;color:var(--muted);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--teal);height:24px}.stages{display:flex;gap:5px;flex-wrap:wrap}.stages span{font-size:12px;padding:3px 9px;border-radius:6px;background:#edf2f2}.stages span.active{background:#c9e8e4;color:#14585d;font-weight:700}
+.reading-card{padding:20px}.field{display:block;font-size:14px;font-weight:700;margin-bottom:12px}.field select{display:block;width:100%;margin-top:5px;font-weight:400}.definition{font-size:16px}.note{font-size:13px;color:var(--muted);border-left:3px solid #aac9c7;padding-left:10px;margin:12px 0}.status-note{font-size:13px;color:#80511f;background:#fff8e8;padding:8px 10px;border-radius:8px}.check{display:flex;align-items:center;gap:7px;font-size:13px;margin-top:10px}.check input{width:18px;height:18px;accent-color:var(--teal)}ol,ul{margin:7px 0;padding-left:23px}li{margin:5px 0}.counts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:13px 0}.counts div{padding:8px 3px;background:#f1f7f6;border-radius:8px;text-align:center}.counts dt{font-size:11px;color:var(--muted)}.counts dd{font-size:22px;line-height:1.3;margin:3px 0;font-weight:700;color:var(--teal)}.counts .uncertain{color:var(--red)}.expected{font-size:13px;color:#4a6669}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:5px 20px 12px;color:var(--muted)}.legend b{font-weight:400}.legend b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;background:var(--teal)}.legend b:nth-child(2)::before{background:#b7c9cb}
+.lower{margin-top:23px}.grid-two{display:grid;grid-template-columns:1fr 1fr;gap:28px}.section{border-top:1px solid var(--line);padding-top:17px;margin-top:18px}.small{font-size:13px;color:var(--muted)}details{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}summary{font-weight:700;cursor:pointer}a{color:#056b79;text-underline-offset:3px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left}th{background:#eaf3f1;font-weight:700}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}footer{margin-top:24px;font-size:12px;color:var(--muted)}.hidden,[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}#sources li{margin-bottom:10px}.protocol-label{color:var(--orange);font-weight:700}.source-line{font-size:13px;margin-top:10px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.grid-two{grid-template-columns:1fr;gap:4px}header{align-items:flex-start}.stage svg{max-height:400px}.cue{min-height:0}}
+@media(max-width:500px){main{padding:20px 12px 40px}header{display:block}.tag{display:inline-block;margin-top:6px}.tabs{gap:5px}.tabs button{flex:1;padding:9px 6px;font-size:13px}.reading-card{padding:15px}.stage-head{padding:12px 14px 5px}.stage-head h2{font-size:15px}.stage-head .tag{font-size:11px}.joint-label,.scene-small{display:none}.legend{margin-left:14px}.stage svg{min-height:220px}.controls{padding:12px 14px}.counts dt{font-size:11px}.counts dd{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+@media print{body{background:white}main{max-width:none;padding:10px}.tabs,.controls,.check{display:none}.layout{display:block}.stage-card{break-inside:avoid}.stage svg{max-height:300px}.reading-card{margin-top:12px}details>*{display:block!important}.stage-card,.reading-card{border-radius:0}.grid-two{display:block}a{color:black}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p class="eyebrow">B 研究區 · 錄影前練習</p><h1>先看懂動作，再開始錄影</h1><p class="sub">依醫院衛教繪製的原創示意。可暫停、拖曳及切換測試腳本。</p></div><span class="tag">可離線開啟 · 無需鏡頭</span></header>
+<nav class="tabs" aria-label="選擇復健動作" role="tablist">
+<button id="tab-knee" role="tab" aria-selected="true" aria-controls="motion-panel" data-motion="knee">坐姿膝關節伸直</button>
+<button id="tab-elbow" role="tab" aria-selected="false" aria-controls="motion-panel" data-motion="elbow">坐姿單側屈伸肘</button>
+<button id="tab-bend" role="tab" aria-selected="false" aria-controls="motion-panel" data-motion="bend">坐姿軀幹側彎</button>
+</nav>
+<div class="layout" id="motion-panel" role="tabpanel" aria-labelledby="tab-knee">
+<section class="stage-card" aria-label="動作動畫與播放控制">
+<div class="stage-head"><h2 id="view-title">活動側側拍示意</h2><span class="tag" id="view-label">本人右側</span></div>
+<div class="stage">
+<svg id="scene" viewBox="0 0 720 500" role="img" aria-labelledby="scene-title scene-desc">
+<title id="scene-title">坐姿膝關節伸直：從屈膝起始位伸出小腿，再慢慢返回</title>
+<desc id="scene-desc">青綠色為活動側。人物為程式繪製的示意，不是影像辨識結果。滑動時間可查看動作階段。</desc>
+<defs><pattern id="floor-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#edf3f0" stroke-width="1"/></pattern></defs>
+<rect x="40" y="70" width="640" height="398" rx="14" fill="url(#floor-grid)"/>
+<line x1="55" x2="675" y1="467" y2="467" stroke="#b5c9c7" stroke-width="2"/>
+<g id="actor"></g><g id="annotations"></g>
+<g id="cover" visibility="hidden"><rect x="396" y="335" width="265" height="130" rx="12" fill="#dbe3e7" stroke="#9aaeb6" stroke-dasharray="8 5" stroke-width="2"/><text x="528" y="385" text-anchor="middle" fill="#6e4740" font-size="18" font-weight="700">關鍵部位看不清</text><text x="528" y="415" text-anchor="middle" fill="#64747a" font-size="14">遮擋測試示意</text></g>
+</svg>
+</div>
+<div class="legend"><b>活動側／主要動作</b><b>另一側／椅子</b><span id="joint-legend">觀察髖、膝、踝</span></div>
+<p class="phase-label" id="phase" aria-live="polite">起始位</p><p class="cue" id="cue">坐穩，腳平放。先保持可見起始位。</p>
+<div class="controls">
+<div class="button-row"><button id="play" class="primary" type="button">播放一次</button><button id="reset" type="button">回到起點</button><button id="next" type="button">下一階段</button><label for="speed">速度 <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select></label></div>
+<label class="scrub-label" for="timeline"><span>拖曳查看任意時刻</span><output id="clock">0.0 / 10.0 秒</output></label><input id="timeline" type="range" min="0" max="10" step=".02" value="0" aria-label="示範時間">
+<div class="stages" aria-label="目前動作階段"><span data-phase="rest">起始／準備</span><span data-phase="out">移動</span><span data-phase="hold">停留</span><span data-phase="back">返回</span><span data-phase="gap">遮擋／恢復</span></div>
+</div>
+</section>
+<aside class="reading-card">
+<label class="field" for="scenario">觀看內容<select id="scenario"></select></label>
+<label class="field" for="side">本人活動側<select id="side"><option value="right">本人右側</option><option value="left">本人左側</option></select></label>
+<p class="definition" id="definition"></p><ol id="steps"></ol>
+<p class="source-line" id="source-line"></p>
+<p class="note" id="scope-note"></p>
+<label class="check"><input type="checkbox" id="show-angle">顯示動畫的示意角與關鍵點</label>
+<p class="small" id="angle-note">動畫角度是繪圖設定，不能當作臨床關節角度或通用合格門檻。</p>
+<section class="section" aria-label="這段腳本的計次預期">
+<p class="protocol-label" id="count-title">腳本預期 · 截至目前時間</p>
+<dl class="counts"><div><dt>完整</dt><dd id="complete">0</dd></div><div><dt>部分</dt><dd id="partial">0</dd></div><div><dt>缺漏段</dt><dd id="gap">0</dd></div><div><dt>實際完整總數</dt><dd id="total">0</dd></div></dl>
+<p class="expected" id="expected"></p><p class="small">此處由已標記的動畫腳本產生預期答案，沒有執行姿態模型；不是影片實測結果。</p>
+</section>
+<p class="status-note" id="implementation">目前程式已提供伸膝影片分析原型；仍需用你的影片驗證。</p>
+</aside>
+</div>
+<div class="lower grid-two">
+<section class="section"><h2>錄影時看這裡</h2><ol id="camera"></ol><p class="small">機位、停留與拍攝節奏是本專題工程建議，並非醫院核定的拍攝標準。</p></section>
+<section class="section"><h2>先確認安全與用途</h2><ul><li>用穩固、無輪子的椅子；起始時雙腳可平放地面。穿著不妨礙活動。</li><li>本次先由你或組員在舒適範圍內模擬。若不適、疼痛或暈眩就停止；有術後或活動限制者依照照護專業人員指示。</li><li>動畫的幅度、速度與次數只用於說明和軟體驗證，不是個人運動處方；不要為了達到程式門檻勉強伸展。</li></ul><p class="small">準備參考：<a href="https://www.nhs.uk/live-well/exercise/sitting-exercises/" target="_blank" rel="noopener noreferrer">NHS Sitting exercises</a>。</p></section>
+</div>
+<details id="test-details"><summary>伸膝要拍的四支測試影片與預期答案</summary><p class="small">先選「正常」完成基本機位驗證，再拍其餘腳本。開始與結束都保留約 2 秒起始位；以下是人工驗收目標，不保證模型已能達成。</p><div class="table-wrap"><table><thead><tr><th>腳本</th><th>動作流程</th><th>完整</th><th>部分</th><th>缺漏</th><th>實際總數</th></tr></thead><tbody><tr><td>正常與停留</td><td>完整兩次；第二次伸直多停留</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td>2</td></tr><tr><td>部分與完整</td><td>明顯伸出但未達目標便返回；再完整一次</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td>1</td></tr><tr><td>T2 部分與遮擋</td><td>完整一次、部分一次；第三次嘗試遮踝，回起始後才移開</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td>未知</td></tr><tr><td>遮擋後恢復</td><td>一次嘗試中遮踝；恢復起始位後完整一次</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td>未知</td></tr></tbody></table></div><p class="small">遮擋是資料品質測試，不是建議的復健做法。可由畫面外的人用紙板遮住鏡頭中的踝部區域，不碰腿或椅子。模型可能仍推估關鍵點；若沒有正確保留未知，請記錄錯誤秒數。</p></details>
+<details id="sources"><summary>專業來源、適用脈絡與本頁採用的版本</summary>
+<p class="small">查核日期：2026-12-12。以下為中文摘要與原創動作圖，不使用醫院原圖或影音。各來源是其患者的衛教，不代表本頁已通過復健師或需求代表驗收。</p>
+<ol><li><a href="https://www.cuh.nhs.uk/patient-information/early-knee-exercises/" target="_blank" rel="noopener noreferrer">Cambridge University Hospitals（CUH）— Early knee exercises，§7 Knee extension</a>：坐在椅上，收緊大腿前側、抬腳使膝伸直，再慢慢放低。原文有受傷／術後脈絡；本頁只採動作順序，不移用療程。</li>
+<li><a href="https://www.leedsth.nhs.uk/patients/resources/knee-exercises/" target="_blank" rel="noopener noreferrer">Leeds Teaching Hospitals — Knee exercises，Knee extension – sitting</a>：交叉支持坐椅伸膝再彎回。其停留與次數是原教材建議，不作本專題通用處方。</li>
+<li><a href="https://www.cuh.nhs.uk/patient-information/general-exercises/" target="_blank" rel="noopener noreferrer">CUH — General exercises，Sitting §4–5</a>：屈肘讓手接近肩前再伸回；坐姿手沿身側下滑、軀幹側彎後回正。本頁側彎採這個手部擺位版本。</li>
+<li><a href="https://www.uhsussex.nhs.uk/resources/chair-exercises-with-seated-arm-exercises/" target="_blank" rel="noopener noreferrer">University Hospitals Sussex — Chair exercises（with seated arm exercises）</a>：另一份椅上伸膝與屈肘教材，供交叉查閱；本頁沒有將其處方次數套用至所有人。</li>
+<li><a href="https://www.nth.nhs.uk/resources/bed-exercise/" target="_blank" rel="noopener noreferrer">North Tees — Bed Exercise</a>：屈肘段補充肘靠身側、手往肩方向移動；原教材為病床活動，坐姿適用順序以 CUH 為本。</li>
+<li><a href="https://www.ouh.nhs.uk/physiotherapy/outpatients/videos/" target="_blank" rel="noopener noreferrer">Oxford University Hospitals — Exercise videos，Sitting Side Bend</a>：A 研究區引用的另一種側彎版本，手靠耳後。本頁未將此版本與 CUH 手沿側身下滑混用，亦未變更 A 的正式需求。</li></ol>
+<p class="note">醫院說明支持動作順序；「完整／部分／缺漏」分類、回起始才計次、拍攝機位及示意角，是本專題的測試設計。程式預設 100°／155° 等參數不等於專業處方。</p>
+</details>
+<footer>高齡者復健動作紀錄與建議系統 · B 動作示意工具 · 人工合成動畫，非模型輸出 · 無追蹤、無影片上傳、無外部程式依賴。來源連結需連網。</footer>
+<noscript><p>請啟用 JavaScript 才能播放動畫；專業來源與四支測試影片表仍可直接閱讀。</p></noscript>
+</main>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const names={knee:"坐姿膝關節伸直",elbow:"坐姿單側屈伸肘",bend:"坐姿軀幹側彎"};
+const sourceKnee="https://www.cuh.nhs.uk/patient-information/early-knee-exercises/";
+const sourceGeneral="https://www.cuh.nhs.uk/patient-information/general-exercises/";
+let motion="knee",caseId="standard",time=0,playing=false,lastTick=0,raf=0;
+let segments=[],duration=0,phaseKey="";
+const scenarios={
+ knee:[["standard","專業動作順序示意"],["normal","01 正常兩次＋停留"],["partial","02 部分一次＋完整一次"],["t2","03 T2 完整／部分／遮擋"],["recovery","04 遮擋後恢復計次"]],
+ elbow:[["standard","專業動作順序示意"],["arm-only","測試反例：只抬整條手臂"]],
+ bend:[["standard","專業動作順序：左右各一次"],["head-only","測試反例：只有歪頭"]]
+};
+const details={
+ knee:{definition:"坐在椅子上，讓小腿隨膝關節伸直向前抬起，再慢慢放回屈膝起始位。",steps:["坐穩，雙腳平放，活動側的髖、膝、踝可看清。","大腿保持有支撐，伸出小腿、腳尖朝上；停留不重複計次。","慢慢放回原來的起始位，一個循環才結束。"],scope:"來源支持的是動作順序。本頁沒有規定所有人都要伸到某個角度或做固定次數。",camera:["鏡頭放在本人活動側，從側面拍攝，避免正拍或明顯斜拍。","固定手機，先試約 2–3 公尺；頭、軀幹與腳伸出後都要入鏡。","鏡頭約在坐姿膝到髖的高度，保持水平；使用 1×、1080p／30 fps 可先試拍。","開始與結束保留起始位；不讓桌子、扶手、衣物或椅腳擋住髖膝踝。"]},
+ elbow:{definition:"坐穩後，彎曲一側手肘，讓手朝肩膀前方靠近，再慢慢伸回起始位。",steps:["手臂在身側，觀察同側肩、肘、腕。","前臂繞肘彎曲；上臂留在身側作為這個示範版本。","慢慢伸肘回到起點；只抬整條手臂是不同動作。"],scope:"採 CUH 坐姿段，並參考 North Tees 肘靠身側的描述。示意不要求手一定碰到肩，也不另訂個人活動幅度。",camera:["從本人活動側側拍，肩、肘、腕同時入鏡。","扶手或桌緣不要擋住手腕；身體與椅子保持穩定。","若只抬起整條手臂、肘角幾乎不變，不應當作本項屈伸肘循環。"]},
+ bend:{definition:"坐直，讓一側手沿身側輕輕向下滑，軀幹隨之向側方傾斜，再回到正中直立。",steps:["雙腳平放，坐穩；先辨認本人左、右側。","手沿側身下滑，軀幹側彎；示意中骨盆與腳保持原位。","回到正中後再換側；左右各自記錄，只有歪頭不是軀幹側彎。"],scope:"本頁採 CUH 手沿身側下滑版本。A 引用的 Oxford 影片採不同手部擺位；這是來源變體說明，不是替團隊更改正式規格。",camera:["鏡頭在正前方，拍到雙肩、雙髖及雙腳。","正面看時：畫面左方是本人右側；畫面右方是本人左側。","避免鏡像錄製造成左右混淆；先用口述側別或已知動作人工核對。"]}
+};
+function build(){
+ let result=[],cursor=0;
+ const selected=$("side").value;
+ function add(d,a,b,label,phase,cue,event,masked,gap,which){
+  result.push({start:cursor,end:cursor+d,a:a,b:b,label:label,phase:phase,cue:cue,event:event||null,masked:!!masked,gap:!!gap,side:which||selected});cursor+=d;
+ }
+ const rest=(d=2)=>add(d,0,0,"起始位","rest","坐穩，先讓起始姿勢保持清楚可見。");
+ function cycle(amount,hold){
+  add(2,0,amount,motion==="elbow"?"彎曲手肘":"伸出小腿","out",amount===1?"在舒適範圍內移向本次約定的目標。":"測試腳本：明顯啟動，但在到達約定目標前準備返回。");
+  add(hold,amount,amount,"停留","hold","保持同一次動作，不因停留增加次數。");
+  add(2,amount,0,"慢慢返回","back","回到可見起始位後，才結算這個循環。",amount===1?"complete":"partial");rest();
+ }
+ function occlusion(){
+  add(1,0,.55,"開始一次嘗試","out","這次將測試關鍵階段看不清時的處理。");
+  add(2,.55,.6,"腳踝被遮擋","gap","這是資料品質測試：不能補猜完整或部分。",null,true,true);
+  add(2,.6,0,"遮擋中返回","gap","遮擋持續到已回起始位；未知狀態仍保留。",null,true,true);
+  add(2,0,0,"恢復可見起始位","gap","重新看清並確認起始位後，下一次才能重新計次。","gap",false,true);rest(1);
+ }
+ rest();
+ if(motion==="bend"){
+  if(caseId==="head-only"){
+   add(2,0,1,"只有頭部傾斜","out","測試反例：軀幹沒有側彎，不是本項動作。");
+   add(2,1,1,"保持歪頭","hold","觀察雙肩與骨盆：軀幹仍在正中。");
+   add(2,1,0,"頭部回正","back","此反例不增加軀幹側彎次數。");rest();
+  }else{
+   [selected,selected==="right"?"left":"right"].forEach(which=>{
+    const label=which==="right"?"本人右側":"本人左側";
+    add(2,0,1,"向"+label+"側彎","out","軀幹向同側輕彎，手沿身側下滑。",null,false,false,which);
+    add(2,1,1,"保持側彎","hold","幅度僅為示意；不要為了動畫勉強側彎。",null,false,false,which);
+    add(2,1,0,"回到正中","back","回到正中，才為"+label+"結算一次。","complete",false,false,which);rest();
+   });
+  }
+ }else if(motion==="elbow"&&caseId==="arm-only"){
+  add(2,0,1,"抬整條手臂","out","測試反例：上臂抬起，但肘角保持幾乎不變。");
+  add(2,1,1,"肘角沒有改變","hold","這是另一種活動，不等於屈肘。");
+  add(2,1,0,"手臂放回","back","此反例不增加屈伸肘次數。");rest();
+ }else if(caseId==="normal"){cycle(1,2);cycle(1,5);}
+ else if(caseId==="partial"){cycle(.5,1);cycle(1,2);}
+ else if(caseId==="t2"){cycle(1,2);cycle(.5,1);occlusion();}
+ else if(caseId==="recovery"){occlusion();cycle(1,2);}
+ else{cycle(1,motion==="knee"?3:2);}
+ segments=result;duration=cursor;$("timeline").max=duration;
+}
+function countsAt(t){
+ const c={complete:0,partial:0,gap:0,left:0,right:0};
+ segments.forEach(s=>{if(s.event&&t>=s.end-1e-7){c[s.event]++;if(s.event==="complete")c[s.side]++;}});
+ const unknown=segments.some(s=>s.gap&&t>=s.start);
+ return Object.assign(c,{unknown:unknown,total:unknown?null:c.complete});
+}
+function frameAt(t){
+ const s=segments.find(s=>t<s.end)||segments[segments.length-1];
+ const p=Math.max(0,Math.min(1,(t-s.start)/(s.end-s.start)));
+ const eased=p*p*(3-2*p);
+ return {segment:s,amount:s.a+(s.b-s.a)*eased};
+}
+function line(x1,y1,x2,y2,color,width){return '<line class="actor-line" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+width+'"/>';}
+function circle(x,y,r,fill){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>';}
+function label(text,x,y){const px=$("side").value==="left"&&motion!=="bend"?720-x:x;return '<text class="joint-label" x="'+px+'" y="'+y+'">'+text+'</text>';}
+function joint(x,y){return '<circle class="joint" cx="'+x+'" cy="'+y+'" r="7"/>';}
+function innerAngle(a,b,c){
+ const u={x:a.x-b.x,y:a.y-b.y},v={x:c.x-b.x,y:c.y-b.y};
+ const cosine=(u.x*v.x+u.y*v.y)/(Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y));
+ return Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+}
+function renderSide(amount,s){
+ const knee=motion==="knee",side=$("side").value;
+ $("actor").setAttribute("transform",side==="left"?"translate(720 0) scale(-1 1)":"");
+ const hip={x:278,y:316},k={x:414,y:316};
+ let ankle={x:414,y:457};
+ const angle=90+amount*75;
+ if(knee){const rad=angle*Math.PI/180;ankle={x:k.x-140*Math.cos(rad),y:k.y+140*Math.sin(rad)};}
+ let svg='<ellipse cx="347" cy="467" rx="190" ry="8" fill="#e8efec"/>';
+ svg+=line(222,311,217,456,"#aebec0",8)+line(350,323,363,456,"#aebec0",8)+line(216,175,222,324,"#aebec0",9);
+ svg+='<path d="M218 323 Q270 331 358 326" class="actor-line" stroke="#b8cbcc" stroke-width="17"/>';
+ svg+=line(277,308,390,326,"#b7c9cb",24)+line(390,326,383,455,"#b7c9cb",22)+line(383,455,426,455,"#b7c9cb",13);
+ svg+='<path d="M248 190 Q267 179 289 194 L299 284 Q306 311 282 320 L252 312 Z" fill="#1b6d79"/>';
+ svg+=line(273,150,270,190,"#e0ad87",19);
+ svg+=circle(272,117,34,"#e9ba95")+'<path d="M251 91 Q274 68 296 94 L304 114 L291 109 Q280 92 253 105Z" fill="#344f58"/><path d="M302 111 L315 121 L302 127" fill="#e9ba95"/>';
+ svg+=line(hip.x,hip.y,k.x,k.y,"#258d95",27)+line(k.x,k.y,ankle.x,ankle.y,"#258d95",24);
+ const shin={x:ankle.x-k.x,y:ankle.y-k.y};
+ const shinLength=Math.hypot(shin.x,shin.y);
+ svg+=line(ankle.x,ankle.y,ankle.x+38*shin.y/shinLength,ankle.y-38*shin.x/shinLength,"#173e49",15);
+ let shoulder={x:281,y:205},elbow={x:294,y:278},wrist={x:309,y:336};
+ let elbowAngle=170-amount*115;
+ if(!knee){
+  if(caseId==="arm-only"){
+   elbowAngle=180;const r=amount*65*Math.PI/180;
+   elbow={x:shoulder.x+80*Math.sin(r),y:shoulder.y+80*Math.cos(r)};
+   wrist={x:elbow.x+85*Math.sin(r),y:elbow.y+85*Math.cos(r)};
+  }else{
+   elbow={x:281,y:281};
+   const r=(180-elbowAngle)*Math.PI/180;
+   wrist={x:elbow.x+90*Math.sin(r),y:elbow.y+90*Math.cos(r)};
+  }
+ }
+ svg+=line(shoulder.x,shoulder.y,elbow.x,elbow.y,knee?"#72adb0":"#087e87",17)+line(elbow.x,elbow.y,wrist.x,wrist.y,knee?"#72adb0":"#087e87",16)+circle(wrist.x,wrist.y,10,"#e9ba95");
+ let a="";
+ if($("show-angle").checked){
+  const pts=knee?[hip,k,ankle]:[shoulder,elbow,wrist];
+  pts.forEach(p=>{svg+=joint(p.x,p.y);});
+  const labels=knee?["髖","膝","踝"]:["肩","肘","腕"];
+  pts.forEach((p,i)=>{a+=label(labels[i],p.x+(i===0?-42:14),p.y-10);});
+  a+='<text x="62" y="70" class="joint-label">示意'+(knee?"膝":"肘")+'角 '+Math.round(innerAngle(...pts))+'°</text>';
+ }
+ $("actor").innerHTML=svg;$("annotations").innerHTML=a;
+ $("cover").setAttribute("transform",side==="left"?"translate(720 0) scale(-1 1)":"");
+ // Keep occlusion text readable after mirroring the covered area.
+ $("cover").setAttribute("visibility",s.masked&&knee?"visible":"hidden");
+ if(side==="left"&&s.masked){$("cover").setAttribute("transform","");$("cover").querySelector("rect").setAttribute("x","59");$("cover").querySelectorAll("text").forEach(el=>el.setAttribute("x","191"));}
+ else{$("cover").querySelector("rect").setAttribute("x","396");$("cover").querySelectorAll("text").forEach(el=>el.setAttribute("x","528"));}
+}
+function renderFront(amount,s){
+ $("actor").removeAttribute("transform");$("cover").setAttribute("visibility","hidden");
+ const dir=s.side==="right"?-1:1;
+ const tilt=caseId==="head-only"?0:amount*18*dir;
+ const r=tilt*Math.PI/180;
+ function rot(x,y){return {x:360+(x-360)*Math.cos(r)-(y-310)*Math.sin(r),y:310+(x-360)*Math.sin(r)+(y-310)*Math.cos(r)};}
+ let svg=line(280,320,278,456,"#b9cbcc",9)+line(440,320,442,456,"#b9cbcc",9)+line(278,330,442,330,"#b9cbcc",18)+line(279,182,279,330,"#c3d2d3",9)+line(441,182,441,330,"#c3d2d3",9);
+ svg+=line(330,316,309,383,"#258d95",27)+line(309,383,306,456,"#258d95",24)+line(390,316,410,383,"#258d95",27)+line(410,383,414,456,"#258d95",24);
+ svg+=line(306,456,277,456,"#183f4a",15)+line(414,456,443,456,"#183f4a",15);
+ const ls=rot(306,195),rs=rot(414,195),neck=rot(360,166),head=rot(360,121);
+ svg+='<g transform="rotate('+tilt+' 360 310)"><path d="M310 190 Q360 169 410 190 L397 300 Q360 323 323 300Z" fill="#1b6d79"/>';
+ svg+=line(360,157,360,187,"#e0ad87",19);
+ const ht=caseId==="head-only"?amount*18*dir:0;
+ svg+='<g transform="rotate('+ht+' 360 157)">'+circle(360,119,33,"#e9ba95")+'<path d="M329 111 Q329 79 360 81 Q394 83 394 113 L381 102 Q355 95 330 113Z" fill="#344f58"/></g></g>';
+ [ls,rs].forEach((p,i)=>{const x=p.x+(i===0?-4:4);svg+=line(p.x,p.y,x,p.y+62,"#6aa3a8",17)+line(x,p.y+62,x,p.y+120,"#6aa3a8",15)+circle(x,p.y+125,9,"#e9ba95");});
+ svg+=line(330,310,390,310,"#087e87",23);
+ $("actor").innerHTML=svg;
+ let a='<text x="110" y="439" class="scene-small">本人右側</text><text x="535" y="439" class="scene-small">本人左側</text>';
+ if($("show-angle").checked){
+  [ls,rs,{x:330,y:310},{x:390,y:310}].forEach(p=>{a+=joint(p.x,p.y);});
+  a+='<text x="54" y="72" class="joint-label">示意軀幹側傾 '+Math.round(Math.abs(tilt))+'°</text>';
+  a+='<text x="'+(ls.x-40)+'" y="'+(ls.y-15)+'" class="joint-label">肩</text><text x="402" y="311" class="joint-label">髖</text>';
+ }
+ $("annotations").innerHTML=a;
+}
+function refresh(){
+ const frame=frameAt(time),s=frame.segment;
+ if(motion==="bend")renderFront(frame.amount,s);else renderSide(frame.amount,s);
+ $("timeline").value=time;$("clock").textContent=time.toFixed(1)+" / "+duration.toFixed(1)+" 秒";
+ const phaseText=(time>=duration?"示範結束 · ":"")+s.label;
+ if($("phase").textContent!==phaseText)$("phase").textContent=phaseText;
+ if($("cue").textContent!==s.cue)$("cue").textContent=s.cue;
+ const key=s.phase+(time>=duration?"-end":"");
+ if(key!==phaseKey){document.querySelectorAll("[data-phase]").forEach(el=>el.classList.toggle("active",el.dataset.phase===s.phase));phaseKey=key;}
+ const c=countsAt(time),end=countsAt(duration);
+ $("complete").textContent=c.complete;$("partial").textContent=c.partial;$("gap").textContent=c.gap;
+ $("total").textContent=c.total===null?"未知":c.total;$("total").classList.toggle("uncertain",c.total===null);
+ $("expected").textContent="播完預期：完整 "+end.complete+"、部分 "+end.partial+"、缺漏 "+end.gap+"；實際完整總數 "+(end.total===null?"未知":end.total)+"。"+(motion==="bend"&&caseId==="standard"?" 本人左、右各 1 次，合計 2 次；不是把一組左右交替算成一次。":"");
+ $("play").textContent=playing?"暫停":time>=duration?"重新播放":"播放一次";
+}
+function pause(){playing=false;if(raf)cancelAnimationFrame(raf);raf=0;if(segments.length)refresh();}
+function tick(stamp){
+ if(!playing)return;
+ if(lastTick)time=Math.min(duration,time+Math.min(.12,(stamp-lastTick)/1000)*Number($("speed").value));
+ lastTick=stamp;refresh();
+ if(time>=duration){playing=false;raf=0;refresh();return;}
+ raf=requestAnimationFrame(tick);
+}
+function play(){if(playing){pause();return;}if(time>=duration)time=0;playing=true;lastTick=0;refresh();raf=requestAnimationFrame(tick);}
+function reset(){pause();time=0;phaseKey="";refresh();}
+function selectMotion(key){
+ pause();motion=key;caseId="standard";time=0;
+ document.querySelectorAll("[data-motion]").forEach(b=>{const selected=b.dataset.motion===key;b.setAttribute("aria-selected",String(selected));b.tabIndex=selected?0:-1;});
+ $("motion-panel").setAttribute("aria-labelledby","tab-"+key);
+ $("scenario").replaceChildren(...scenarios[key].map(pair=>{const o=document.createElement("option");o.value=pair[0];o.textContent=pair[1];return o;}));
+ const d=details[key];$("definition").textContent=d.definition;$("scope-note").textContent=d.scope;
+ $("steps").replaceChildren(...d.steps.map(text=>{const el=document.createElement("li");el.textContent=text;return el;}));
+ $("camera").replaceChildren(...d.camera.map(text=>{const el=document.createElement("li");el.textContent=text;return el;}));
+ $("source-line").innerHTML='專業動作順序：<a target="_blank" rel="noopener noreferrer" href="'+(key==="knee"?sourceKnee:sourceGeneral)+'">CUH 醫院衛教原文</a>';
+ $("implementation").textContent=key==="knee"?"目前程式已提供伸膝影片分析原型；仍需用你的影片驗證。":"本頁提供動作示意；目前程式尚未實作本項影片辨識與計次。";
+ $("view-title").textContent=key==="bend"?"正面示意 · 左右依本人為準":"活動側側拍示意";
+ $("scene-title").textContent=names[key]+"的原創動作動畫";
+ $("joint-legend").textContent=key==="knee"?"觀察髖、膝、踝":key==="elbow"?"觀察肩、肘、腕":"觀察雙肩、雙髖；軀幹須回正";
+ $("test-details").hidden=key!=="knee";
+ updateSide();build();refresh();
+}
+function updateSide(){
+ const side=$("side").value==="right"?"右":"左";
+ $("view-label").textContent=motion==="bend"?"本人"+side+"側先":"從本人"+side+"側看";
+ $("angle-note").textContent=motion==="bend"?"側傾角只是整體軀幹繪圖角，不能代表個別脊椎關節角度。":"顯示的是動畫的 2D 內角，不能當作臨床量測或通用合格門檻。";
+}
+document.querySelectorAll("[data-motion]").forEach(b=>b.addEventListener("click",()=>selectMotion(b.dataset.motion)));
+$("scenario").addEventListener("change",()=>{pause();caseId=$("scenario").value;time=0;build();refresh();});
+$("side").addEventListener("change",()=>{pause();time=0;updateSide();build();refresh();});
+$("play").addEventListener("click",play);$("reset").addEventListener("click",reset);
+$("next").addEventListener("click",()=>{pause();const next=segments.find(s=>s.end>time+.03);time=next?next.end:duration;refresh();});
+$("timeline").addEventListener("input",()=>{const requested=Number($("timeline").value);pause();time=requested;refresh();});
+$("show-angle").addEventListener("change",refresh);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+document.querySelector(".tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();const list=[...document.querySelectorAll("[data-motion]")];let i=list.indexOf(document.activeElement);i=(i+(e.key==="ArrowRight"?1:2))%3;list[i].focus();selectMotion(list[i].dataset.motion);});
+window.motionGuide={select:selectMotion,seek:function(t){pause();time=Math.max(0,Math.min(duration,t));refresh();},state:function(){return {motion:motion,scenario:caseId,time:time,duration:duration,playing:playing,counts:countsAt(time),final:countsAt(duration),segments:segments.map(s=>Object.assign({},s))};}};
+selectMotion("knee");
+})();
+</script>
+</body>
+</html>

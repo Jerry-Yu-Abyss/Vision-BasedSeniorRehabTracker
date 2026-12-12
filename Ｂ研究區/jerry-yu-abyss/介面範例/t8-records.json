@@ -1,0 +1,181 @@
+[
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-t1",
+    "session_id": "synthetic-session-t1",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/t1；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-08T10:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "ok",
+    "duration_ms": 12000,
+    "events": [
+      {
+        "kind": "complete",
+        "side": "right",
+        "start_ms": 0,
+        "end_ms": 3000,
+        "reason": null
+      },
+      {
+        "kind": "complete",
+        "side": "right",
+        "start_ms": 4000,
+        "end_ms": 10000,
+        "reason": null
+      }
+    ],
+    "summaries": [
+      {
+        "side": "right",
+        "confirmed_complete": 2,
+        "partial": 0,
+        "gap_segments": 0,
+        "actual_complete_total": 2
+      }
+    ],
+    "error": null
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-t2",
+    "session_id": "synthetic-session-t2",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/t2；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T10:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "limited",
+    "duration_ms": 12000,
+    "events": [
+      {
+        "kind": "complete",
+        "side": "right",
+        "start_ms": 0,
+        "end_ms": 3000,
+        "reason": null
+      },
+      {
+        "kind": "partial",
+        "side": "right",
+        "start_ms": 4000,
+        "end_ms": 6000,
+        "reason": "target_not_reached"
+      },
+      {
+        "kind": "gap",
+        "side": "right",
+        "start_ms": 7000,
+        "end_ms": 10000,
+        "reason": "occluded"
+      }
+    ],
+    "summaries": [
+      {
+        "side": "right",
+        "confirmed_complete": 1,
+        "partial": 1,
+        "gap_segments": 1,
+        "actual_complete_total": null
+      }
+    ],
+    "error": null
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-t3-left",
+    "session_id": "synthetic-session-t3-left",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/t3-left；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T11:00:00+08:00",
+    "exercise": "knee_extension",
+    "sides": [
+      "left"
+    ],
+    "status": "ok",
+    "duration_ms": 12000,
+    "events": [
+      {
+        "kind": "complete",
+        "side": "left",
+        "start_ms": 0,
+        "end_ms": 2000,
+        "reason": null
+      },
+      {
+        "kind": "complete",
+        "side": "left",
+        "start_ms": 3000,
+        "end_ms": 5000,
+        "reason": null
+      },
+      {
+        "kind": "complete",
+        "side": "left",
+        "start_ms": 6000,
+        "end_ms": 8000,
+        "reason": null
+      }
+    ],
+    "summaries": [
+      {
+        "side": "left",
+        "confirmed_complete": 3,
+        "partial": 0,
+        "gap_segments": 0,
+        "actual_complete_total": 3
+      }
+    ],
+    "error": null
+  },
+  {
+    "schema_version": "0.1.0-draft",
+    "record_id": "synthetic-t4",
+    "session_id": "synthetic-session-t4",
+    "subject_id": "synthetic-person-001",
+    "source": {
+      "kind": "synthetic",
+      "reference": "A/t4；人工合成，非真實模型輸出"
+    },
+    "started_at": "2026-12-10T10:05:00+08:00",
+    "exercise": "elbow_flexion_extension",
+    "sides": [
+      "right"
+    ],
+    "status": "ok",
+    "duration_ms": 12000,
+    "events": [
+      {
+        "kind": "complete",
+        "side": "right",
+        "start_ms": 0,
+        "end_ms": 4000,
+        "reason": null
+      }
+    ],
+    "summaries": [
+      {
+        "side": "right",
+        "confirmed_complete": 1,
+        "partial": 0,
+        "gap_segments": 0,
+        "actual_complete_total": 1
+      }
+    ],
+    "error": null
+  }
+]

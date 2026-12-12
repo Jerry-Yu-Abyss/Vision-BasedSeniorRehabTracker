@@ -73,7 +73,7 @@ class EnvironmentManagerTests(unittest.TestCase):
 
     def test_catalog_reports_paths_profiles_and_download_state(self):
         result = self.manager.catalog()
-        self.assertEqual({p["id"] for p in result["profiles"]}, {"base", "documents", "pose-cpu"})
+        self.assertEqual({p["id"] for p in result["profiles"]}, {"base", "documents", "pose-cpu", "knee-video", "yolo-preparation"})
         self.assertEqual(result["python_executable"], sys.executable)
         self.assertEqual(result["environments_path"], str(self.root / ".venvs"))
         self.assertFalse(result["models"][0]["downloaded"])
