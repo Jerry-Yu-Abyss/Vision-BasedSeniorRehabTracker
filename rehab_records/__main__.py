@@ -10,7 +10,7 @@ from . import EXERCISES, export_records, load_records, select_records
 def main(argv=None):
     parser = argparse.ArgumentParser(description="B 輸出介面草案：驗證、查詢、匯出合成或模型紀錄")
     commands = parser.add_subparsers(dest="command", required=True)
-    gui = commands.add_parser("gui", help="開啟紀錄操作介面，預設載入 T8 合成資料")
+    gui = commands.add_parser("gui", help="開啟 Tkinter MVP：練習準備、三動作合成示範與紀錄小結")
     gui.add_argument("input", nargs="?")
     validate = commands.add_parser("validate", help="驗證單筆 JSON 或紀錄陣列")
     validate.add_argument("input")

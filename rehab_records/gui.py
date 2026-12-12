@@ -30,8 +30,8 @@ def display_count(value):
 
 
 class RecordViewer(ttk.Frame):
-    def __init__(self, root):
-        super().__init__(root, padding=14)
+    def __init__(self, root, parent=None):
+        super().__init__(parent if parent is not None else root, padding=14)
         self.root = root
         self.records = []
         self.visible = []
@@ -89,7 +89,7 @@ class RecordViewer(ttk.Frame):
         table_frame = ttk.Frame(self)
         table_frame.pack(fill="x")
         columns = ("date", "exercise", "side", "status", "complete", "gap")
-        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=4, selectmode="browse")
+        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=3 if parent is not None else 4, selectmode="browse")
         for key, title, width in zip(columns, ("日期／時間", "動作", "本人側別", "狀態", "可確認完整", "缺漏段"),
                                      (190, 230, 170, 110, 110, 90)):
             self.table.heading(key, text=title)
@@ -126,6 +126,11 @@ class RecordViewer(ttk.Frame):
         self.feedback_label = ttk.Label(self, textvariable=self.feedback, wraplength=1040)
         self.feedback_label.pack(anchor="w", pady=(10, 0))
         self.feedback_label.pack_configure(side="bottom", fill="x", before=detail_frame)
+        if parent is not None:
+            self.configure(padding=10)
+            for widget in self.winfo_children():
+                if isinstance(widget, ttk.Label):
+                    widget.pack_configure(pady=3)
         self.poll_id = root.after(50, self.poll)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -292,7 +297,7 @@ class RecordViewer(ttk.Frame):
 
 
 def launch(path=None):
+    from .mvp import RehabMVP
     root = tk.Tk()
-    viewer = RecordViewer(root)
-    viewer.load_path(path) if path else viewer.load_demo()
+    RehabMVP(root, path)
     root.mainloop()
