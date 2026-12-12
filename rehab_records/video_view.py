@@ -57,12 +57,15 @@ class VideoDialog(tk.Toplevel):
         path_entry.pack(side="left", fill="x", expand=True)
         self.browse = ttk.Button(row, text="選擇影片…", command=self.choose)
         self.browse.pack(side="right", padx=(6,0))
-        fields = ttk.Frame(body)
-        fields.pack(fill="x", pady=8)
+
         self.values = {}
         self.inputs = [path_entry]
+        self._last_path = ""
         defaults = self.settings_type()
-        entries = [("subject", "個案代碼", "test-person-001")]
+
+        basic_fields = ttk.Frame(body)
+        basic_fields.pack(fill="x", pady=(8, 4))
+        basic_entries = [("subject", "個案代碼", "test-person-001")]
         if self.is_trunk:
             angle_fields = (
                 ("center_angle", "回正角度上限（度）"),
@@ -70,32 +73,47 @@ class VideoDialog(tk.Toplevel):
                 ("right_target_angle", "本人右側目標（度）"),
             )
         else:
-            entries.append(("side", "本人活動側（必選）" if self.is_elbow else "本人側別",
-                            "" if self.is_elbow else "本人右側"))
+            basic_entries.append(("side", "本人活動側（必選）" if self.is_elbow else "本人側別",
+                                  "" if self.is_elbow else "本人右側"))
             angle_fields = (
                 ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）"),
                 ("target_angle", "彎肘目標角上限（度）" if self.is_elbow else "伸直目標角（度）"),
             )
-        entries.extend((key, label, f"{getattr(defaults, key):g}") for key, label in angle_fields)
+        for col, (key, label, default) in enumerate(basic_entries):
+            basic_fields.columnconfigure(col, weight=1)
+            ttk.Label(basic_fields, text=label).grid(row=0, column=col, sticky="w")
+            variable = tk.StringVar(value=default)
+            widget = (ttk.Combobox(basic_fields, textvariable=variable, values=tuple(VIDEO_SIDES), state="readonly", width=20)
+                      if key == "side" else ttk.Entry(basic_fields, textvariable=variable, width=20))
+            widget.grid(row=1, column=col, sticky="ew", padx=(0, 8), pady=(2, 0))
+            self.values[key] = variable
+            self.inputs.append(widget)
+
+        self.advanced_visible = False
+        self.advanced_toggle = ttk.Button(body, text="▶ 進階設定（工程參數）", command=self.toggle_advanced)
+        self.advanced_toggle.pack(anchor="w", pady=(2, 4))
+        self.advanced_frame = ttk.LabelFrame(body, text="進階工程參數（預設值已套用，非必要可收合）", padding=8)
         self.float_fields = tuple(key for key, _ in angle_fields) + ("excursion", "visibility")
-        entries.extend([
+        adv_entries = [(key, label, f"{getattr(defaults, key):g}") for key, label in angle_fields]
+        adv_entries.extend([
             ("excursion", "啟動幅度（度）", f"{defaults.excursion:g}"),
             ("visibility", "可見度下限", f"{defaults.visibility:g}"),
             ("settle_ms", "階段穩定時間（毫秒）", str(defaults.settle_ms)),
             ("started_at", "紀錄時間（預設分析時間）", datetime.now().astimezone().isoformat(timespec="seconds")),
         ])
         if self.is_elbow or self.is_trunk:
-            entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms)))
-        for index, (key,label,default) in enumerate(entries):
-            r,c=divmod(index,4)
-            fields.columnconfigure(c,weight=1)
-            ttk.Label(fields,text=label).grid(row=r*2,column=c,sticky="w",pady=(3,0))
-            variable=tk.StringVar(value=default)
-            widget=ttk.Combobox(fields,textvariable=variable,values=tuple(VIDEO_SIDES),state="readonly",width=20) if key=="side" else ttk.Entry(fields,textvariable=variable,width=20)
-            widget.grid(row=r*2+1,column=c,sticky="ew",padx=(0,8))
-            self.values[key]=variable
+            adv_entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms)))
+        for index, (key, label, default) in enumerate(adv_entries):
+            r, c = divmod(index, 4)
+            self.advanced_frame.columnconfigure(c, weight=1)
+            ttk.Label(self.advanced_frame, text=label).grid(row=r * 2, column=c, sticky="w", pady=(3, 0))
+            variable = tk.StringVar(value=default)
+            widget = ttk.Entry(self.advanced_frame, textvariable=variable, width=20)
+            widget.grid(row=r * 2 + 1, column=c, sticky="ew", padx=(0, 8))
+            self.values[key] = variable
             self.inputs.append(widget)
-        self.confirmed=tk.BooleanVar(value=False)
+
+        self.confirmed = tk.BooleanVar(value=False)
         confirm_text = f"已確認影片為單人坐姿{self.exercise_label}側拍，並選好本人活動側"
         if self.is_trunk:
             self.mirrored = tk.BooleanVar(value=defaults.mirrored)
@@ -105,40 +123,54 @@ class VideoDialog(tk.Toplevel):
             self.path.trace_add("write", lambda *_: self.mirrored.set(False))
             self.mirrored.trace_add("write", lambda *_: self.confirmed.set(False))
             confirm_text = "已確認影片為單人坐姿正面拍攝，雙肩與雙髖全程可見"
-        self.confirm_button=ttk.Checkbutton(body,text=confirm_text,variable=self.confirmed)
+        self.confirm_button = ttk.Checkbutton(body, text=confirm_text, variable=self.confirmed)
         self.confirm_button.pack(anchor="w")
         if self.is_elbow:
-            self.path.trace_add("write", self.clear_side)
+            self.path.trace_add("write", self.on_elbow_path_changed)
             self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
-        overlay = "肩部與髖部中點連線" if self.is_trunk else f"{joints.replace('、', '－')}連線"
-        self.preview=ttk.Label(body,text=f"分析時顯示影片與{overlay}",anchor="center")
-        self.preview.pack(fill="both",expand=True,pady=8)
-        self.progress=ttk.Progressbar(body,mode="determinate")
+
+        footer = ttk.Frame(body)
+        footer.pack(side="bottom", fill="x")
+        self.progress = ttk.Progressbar(footer, mode="determinate")
         self.progress.pack(fill="x")
         initial_message = ("選擇本機影片，確認取景與鏡像設定後開始分析，本人左右側一併記錄。"
                            if self.is_trunk else "選擇本機影片與本人活動側，勾選確認後開始分析。")
-        self.message=tk.StringVar(value=initial_message)
-        ttk.Label(body,textvariable=self.message,wraplength=780).pack(anchor="w",pady=6)
-        actions=ttk.Frame(body)
-        if self.is_trunk:
-            actions.pack(fill="x", before=self.preview, pady=(8, 0))
-        else:
-            actions.pack(fill="x")
-        self.start_button=ttk.Button(actions,text="開始分析",command=self.start)
+        self.message = tk.StringVar(value=initial_message)
+        ttk.Label(footer, textvariable=self.message, wraplength=780).pack(anchor="w", pady=6)
+        actions = ttk.Frame(footer)
+        actions.pack(fill="x")
+        self.start_button = ttk.Button(actions, text="開始分析", command=self.start)
         self.start_button.pack(side="left")
-        self.cancel_button=ttk.Button(actions,text="取消分析",command=self.cancel,state="disabled")
-        self.cancel_button.pack(side="left",padx=6)
-        self.review_button=ttk.Button(actions,text="同步回看",command=self.review,state="disabled")
-        self.review_button.pack(side="left",padx=3)
-        self.report_button=ttk.Button(actions,text="開啟證據回看…",command=self.open_report)
-        self.report_button.pack(side="left",padx=3)
-        self.evidence_button=ttk.Button(actions,text="儲存分析證據…",command=self.save_evidence,state="disabled")
+        self.cancel_button = ttk.Button(actions, text="取消分析", command=self.cancel, state="disabled")
+        self.cancel_button.pack(side="left", padx=6)
+        self.review_button = ttk.Button(actions, text="同步回看", command=self.review, state="disabled")
+        self.review_button.pack(side="left", padx=3)
+        self.report_button = ttk.Button(actions, text="開啟證據回看…", command=self.open_report)
+        self.report_button.pack(side="left", padx=3)
+        self.evidence_button = ttk.Button(actions, text="儲存分析證據…", command=self.save_evidence, state="disabled")
         self.evidence_button.pack(side="right")
-        self.protocol("WM_DELETE_WINDOW",self.close)
-        self.poll_id=self.after(60,self.poll)
 
-    def clear_side(self, *_):
-        self.values["side"].set("")
+        overlay = "肩部與髖部中點連線" if self.is_trunk else f"{joints.replace('、', '－')}連線"
+        self.preview = ttk.Label(body, text=f"分析時顯示影片與{overlay}", anchor="center")
+        self.preview.pack(fill="both", expand=True, pady=8)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.poll_id = self.after(60, self.poll)
+
+    def toggle_advanced(self):
+        self.advanced_visible = not self.advanced_visible
+        if self.advanced_visible:
+            self.advanced_frame.pack(fill="x", pady=(0, 6), after=self.advanced_toggle)
+            self.advanced_toggle.configure(text="▼ 隱藏進階設定（工程參數）")
+        else:
+            self.advanced_frame.pack_forget()
+            self.advanced_toggle.configure(text="▶ 進階設定（工程參數）")
+
+    def on_elbow_path_changed(self, *_):
+        current = self.path.get()
+        if self._last_path and current != self._last_path:
+            self.values["side"].set("")
+        self.confirmed.set(False)
+        self._last_path = current
 
     def choose(self):
         path=filedialog.askopenfilename(parent=self,title=f"選擇坐姿{self.exercise_label}影片",filetypes=[("影片","*.mp4 *.avi *.mov *.mkv *.m4v"),("所有檔案","*.*")])

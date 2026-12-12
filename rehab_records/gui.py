@@ -5,7 +5,7 @@ from pathlib import Path
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from . import export_records, load_records, validate_records
 
@@ -45,6 +45,8 @@ class RecordViewer(ttk.Frame):
         self.visible = []
         self.busy = False
         self.closed = False
+        self.has_unsaved_model_records = False
+        self.dev_visible = False
         self.results = queue.Queue()
         self.pack(fill="both", expand=True)
         root.title("復健動作紀錄｜影片驗證版")
@@ -62,24 +64,26 @@ class RecordViewer(ttk.Frame):
         ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
-        self.demo = tk.StringVar(value=next(iter(DEMOS)))
-        self.demo_box = ttk.Combobox(toolbar, textvariable=self.demo, values=list(DEMOS), state="readonly", width=30)
-        self.demo_box.pack(side="left")
-        self.demo_button = ttk.Button(toolbar, text="載入範例", command=self.load_demo)
-        self.demo_button.pack(side="left", padx=6)
         self.open_button = ttk.Button(toolbar, text="開啟 JSON…", command=self.open_file)
         self.open_button.pack(side="left")
+        self.dev_toggle = ttk.Button(toolbar, text="▶ 開發範例", command=self.toggle_dev_bar)
+        self.dev_toggle.pack(side="left", padx=6)
         self.video_dialog = None
         self.live_dialog = None
-        self.analysis_gate = lambda: True
-        self.video_button = ttk.Button(toolbar, text="伸膝影片分析…", command=self.open_video)
-        self.video_button.pack(side="left", padx=6)
-        self.live_button = ttk.Button(toolbar, text="Camo 即時伸膝…", command=self.open_live)
-        self.live_button.pack(side="left")
         self.export_button = ttk.Button(toolbar, text="匯出目前清單…", command=self.save_file, state="disabled")
         self.export_button.pack(side="right")
+
+        self.dev_bar = ttk.Frame(self)
+        ttk.Label(self.dev_bar, text="內建合成範例（驗證用）：", foreground="#586b7c").pack(side="left")
+        self.demo = tk.StringVar(value=next(iter(DEMOS)))
+        self.demo_box = ttk.Combobox(self.dev_bar, textvariable=self.demo, values=list(DEMOS), state="readonly", width=30)
+        self.demo_box.pack(side="left", padx=(4, 6))
+        self.demo_button = ttk.Button(self.dev_bar, text="載入範例", command=self.load_demo)
+        self.demo_button.pack(side="left")
+
         self.source = tk.StringVar(value="尚未載入資料")
-        ttk.Label(self, textvariable=self.source, wraplength=1040, foreground="#946018").pack(anchor="w", pady=(6, 6))
+        self.source_label = ttk.Label(self, textvariable=self.source, wraplength=1040, foreground="#946018")
+        self.source_label.pack(anchor="w", pady=(6, 6))
 
         filters = ttk.LabelFrame(self, text="查詢條件", padding=6)
         filters.pack(fill="x")
@@ -134,7 +138,7 @@ class RecordViewer(ttk.Frame):
         detail_scroll = ttk.Scrollbar(detail_frame, command=self.detail.yview)
         detail_scroll.pack(side="right", fill="y")
         self.detail.configure(yscrollcommand=detail_scroll.set)
-        self.feedback = tk.StringVar(value="就緒。可載入紀錄，或選擇伸膝影片進行試驗分析。")
+        self.feedback = tk.StringVar(value="就緒。請從「01 開始紀錄」開啟分析，或在此載入既有 JSON 紀錄。")
         self.feedback_label = ttk.Label(self, textvariable=self.feedback, wraplength=1040)
         self.feedback_label.pack(anchor="w", pady=(6, 0))
         self.feedback_label.pack_configure(side="bottom", fill="x", before=detail_frame)
@@ -169,7 +173,7 @@ class RecordViewer(ttk.Frame):
             self.feedback.set("請先停止即時分析，再讀寫紀錄。")
             return
         self.busy = True
-        for button in (self.open_button, self.demo_button, self.export_button, self.video_button, self.live_button):
+        for button in (self.open_button, self.demo_button, self.export_button):
             button.configure(state="disabled")
         self.feedback.set(message)
         self.feedback_label.configure(foreground="#586b7c")
@@ -190,8 +194,6 @@ class RecordViewer(ttk.Frame):
             self.busy = False
             self.open_button.configure(state="normal")
             self.demo_button.configure(state="normal")
-            self.video_button.configure(state="normal")
-            self.live_button.configure(state="normal")
             if error is not None:
                 self.feedback.set(f"操作失敗：{error}。原有紀錄已保留，可重新選擇檔案。")
                 self.feedback_label.configure(foreground="#b32d2e")
@@ -201,13 +203,28 @@ class RecordViewer(ttk.Frame):
         if not self.closed:
             self.poll_id = self.root.after(50, self.poll)
 
+    def toggle_dev_bar(self):
+        self.dev_visible = not self.dev_visible
+        if self.dev_visible:
+            self.dev_bar.pack(fill="x", pady=(6, 0), before=self.source_label)
+            self.dev_toggle.configure(text="▼ 開發範例")
+        else:
+            self.dev_bar.pack_forget()
+            self.dev_toggle.configure(text="▶ 開發範例")
+
+    def _confirm_replace_unsaved(self):
+        if not self.has_unsaved_model_records:
+            return True
+        return bool(messagebox.askyesno(
+            "覆蓋尚未匯出的紀錄？",
+            "目前清單包含尚未匯出的分析紀錄，載入新檔案將覆蓋現有清單。確定繼續嗎？",
+            parent=self.root,
+        ))
+
     def load_path(self, path):
-        self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path)), "正在載入並驗證資料…")
+        self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path), mark_saved=True), "正在載入並驗證資料…")
 
     def open_video(self, *, exercise="knee_extension"):
-        if not self.analysis_gate():
-            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
-            return
         if self.busy:
             self.feedback.set("紀錄正在讀寫，請完成後再開啟影片分析。")
             return
@@ -226,9 +243,6 @@ class RecordViewer(ttk.Frame):
         return self.video_dialog
 
     def open_live(self, *, exercise="knee_extension"):
-        if not self.analysis_gate():
-            self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
-            return
         if self.busy:
             self.feedback.set("紀錄正在讀寫，請完成後再開啟即時鏡頭。")
             return
@@ -248,6 +262,7 @@ class RecordViewer(ttk.Frame):
 
     def accept_live(self, result):
         self.set_records([*self.records, result.record], result.metadata['source_label'])
+        self.has_unsaved_model_records = True
         self.table.selection_set(str(len(self.visible)-1))
         self.table.see(str(len(self.visible)-1))
         self.show_selection()
@@ -257,22 +272,29 @@ class RecordViewer(ttk.Frame):
     def accept_video(self, result):
         record = result.record
         self.set_records([*self.records, record], result.metadata['video_filename'])
+        self.has_unsaved_model_records = True
         self.table.selection_set(str(len(self.visible)-1))
         self.table.see(str(len(self.visible)-1))
         self.show_selection()
         self.feedback.set("影片分析已加入清單；請核對結果，再匯出 JSON 保存。")
 
     def load_demo(self):
+        if not self._confirm_replace_unsaved():
+            return
         self.load_path(EXAMPLES / DEMOS[self.demo.get()])
 
     def open_file(self):
+        if not self._confirm_replace_unsaved():
+            return
         path = filedialog.askopenfilename(parent=self.root, title="開啟復健紀錄", filetypes=[("JSON 紀錄", "*.json")])
         if path:
             self.load_path(path)
 
-    def set_records(self, records, source):
+    def set_records(self, records, source, *, mark_saved=False):
         validate_records(records)
         self.records = deepcopy(records)
+        if mark_saved:
+            self.has_unsaved_model_records = False
         kinds = {r["source"]["kind"] for r in records}
         label = "合成示範資料，非真實辨識結果" if kinds == {"synthetic"} else "含模型來源紀錄，來源真實性須另外核對"
         if not records:
@@ -356,8 +378,10 @@ class RecordViewer(ttk.Frame):
         path = filedialog.asksaveasfilename(parent=self.root, title="匯出目前清單（整檔替換）", defaultextension=".json", filetypes=[("JSON 紀錄", "*.json")], initialfile="復健紀錄.json")
         if path:
             snapshot = deepcopy(self.visible)
-            self.task(lambda: export_records(snapshot, path),
-                      lambda _: self.feedback.set(f"已匯出 {len(snapshot)} 筆至 {path}；可用「開啟 JSON」重新讀取。"), "正在驗證並匯出…")
+            def exported(_):
+                self.has_unsaved_model_records = False
+                self.feedback.set(f"已匯出 {len(snapshot)} 筆至 {path}；可用「開啟 JSON」重新讀取。")
+            self.task(lambda: export_records(snapshot, path), exported, "正在驗證並匯出…")
 
 
 def launch(path=None):

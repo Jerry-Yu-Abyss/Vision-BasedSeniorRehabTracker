@@ -82,14 +82,34 @@ class LiveDialog(tk.Toplevel):
         self.camo_button.pack(side='left')
         ttk.Label(connection, text='① 開啟 Camo → ② 手機連線並核對畫面 → ③ 開始即時分析').pack(side='left', padx=8)
         ttk.Label(body, text=guide_text, wraplength=850).pack(anchor="w", pady=5)
-        fields = ttk.Frame(body)
-        fields.pack(fill="x")
         self.values = {}
         self.inputs = []
         defaults = self.settings_type()
+
+        basic_fields = ttk.Frame(body)
+        basic_fields.pack(fill="x", pady=(2, 4))
+        basic_entries = [("subject", "個案代碼", "test-person-001", None)]
+        if not self.is_trunk:
+            basic_entries.append((
+                "side", "本人活動側（必選）" if self.is_elbow else "本人活動側",
+                "" if self.is_elbow else "本人右側", list(LIVE_SIDES),
+            ))
+        for column, (key, label, default, choices) in enumerate(basic_entries):
+            basic_fields.columnconfigure(column, weight=1)
+            ttk.Label(basic_fields, text=label).grid(row=0, column=column, sticky="w")
+            variable = tk.StringVar(value=default)
+            widget = (ttk.Combobox(basic_fields, textvariable=variable, values=choices, state="readonly", width=20)
+                      if choices else ttk.Entry(basic_fields, textvariable=variable, width=20))
+            widget.grid(row=1, column=column, sticky="ew", padx=(0, 8), pady=(2, 0))
+            self.values[key] = variable
+            self.inputs.append(widget)
+
+        self.advanced_visible = False
+        self.advanced_toggle = ttk.Button(body, text="▶ 進階設定（鏡頭與工程參數）", command=self.toggle_advanced)
+        self.advanced_toggle.pack(anchor="w", pady=(2, 4))
+        self.advanced_frame = ttk.LabelFrame(body, text="進階鏡頭與工程參數（預設值已套用，非必要可收合）", padding=8)
         if self.is_trunk:
-            entries = (
-                ("subject", "個案代碼", "test-person-001", None),
+            adv_entries = (
                 ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
                 ("backend", "擷取後端", BACKENDS[0], BACKENDS),
                 ("center_angle", "回正角度上限（度）", f"{defaults.center_angle:g}", None),
@@ -101,10 +121,7 @@ class LiveDialog(tk.Toplevel):
             )
             self.float_fields = ("center_angle", "left_target_angle", "right_target_angle", "excursion", "visibility")
         else:
-            entries = [
-                ("subject", "個案代碼", "test-person-001", None),
-                ("side", "本人活動側（必選）" if self.is_elbow else "本人活動側",
-                 "" if self.is_elbow else "本人右側", list(LIVE_SIDES)),
+            adv_entries = [
                 ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
                 ("backend", "擷取後端", BACKENDS[0], BACKENDS),
                 ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）",
@@ -115,29 +132,30 @@ class LiveDialog(tk.Toplevel):
                 ("visibility", "可見度下限", f"{defaults.visibility:g}", None),
             ]
             if self.is_elbow:
-                entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms), None))
+                adv_entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms), None))
             self.float_fields = ("start_angle", "target_angle", "excursion", "visibility")
-        for i, (key, label, default, choices) in enumerate(entries):
+        for i, (key, label, default, choices) in enumerate(adv_entries):
             row, column = divmod(i, 4)
-            fields.columnconfigure(column, weight=1)
-            ttk.Label(fields, text=label).grid(row=row * 2, column=column, sticky="w", pady=(3, 0))
+            self.advanced_frame.columnconfigure(column, weight=1)
+            ttk.Label(self.advanced_frame, text=label).grid(row=row * 2, column=column, sticky="w", pady=(3, 0))
             variable = tk.StringVar(value=default)
-            widget = (ttk.Combobox(fields, textvariable=variable, values=choices, state="readonly", width=20)
-                      if choices else ttk.Entry(fields, textvariable=variable, width=20))
+            widget = (ttk.Combobox(self.advanced_frame, textvariable=variable, values=choices, state="readonly", width=20)
+                      if choices else ttk.Entry(self.advanced_frame, textvariable=variable, width=20))
             widget.grid(row=row * 2 + 1, column=column, sticky="ew", padx=(0, 8))
             self.values[key] = variable
             self.inputs.append(widget)
+
         self.confirmed = tk.BooleanVar(value=False)
         if self.is_trunk:
             self.mirrored = tk.BooleanVar(value=defaults.mirrored)
             self.mirror_button = ttk.Checkbutton(body, text="輸入畫面已左右鏡像", variable=self.mirrored)
-            self.mirror_button.pack(anchor="w", pady=(6, 0))
+            self.mirror_button.pack(anchor="w", pady=(4, 0))
             self.inputs.append(self.mirror_button)
             self.mirrored.trace_add("write", lambda *_: self.confirmed.set(False))
         elif self.is_elbow:
             self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
         self.confirm_button = ttk.Checkbutton(body, text=confirm_text, variable=self.confirmed)
-        self.confirm_button.pack(anchor="w", pady=(6, 4))
+        self.confirm_button.pack(anchor="w", pady=(4, 4))
         ttk.Label(body, text="沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。",
                   wraplength=850, foreground="#946018").pack(anchor="w")
         footer = ttk.Frame(body)
@@ -158,6 +176,15 @@ class LiveDialog(tk.Toplevel):
         self.preview.pack(fill="both", expand=True, pady=8)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
+
+    def toggle_advanced(self):
+        self.advanced_visible = not self.advanced_visible
+        if self.advanced_visible:
+            self.advanced_frame.pack(fill="x", pady=(0, 6), after=self.advanced_toggle)
+            self.advanced_toggle.configure(text="▼ 隱藏進階設定（鏡頭與工程參數）")
+        else:
+            self.advanced_frame.pack_forget()
+            self.advanced_toggle.configure(text="▶ 進階設定（鏡頭與工程參數）")
 
     def set_running(self, running):
         self.running = running

@@ -61,11 +61,9 @@ class HealthTests(unittest.TestCase):
             dict(exercise='walking', side='left', settings=KneeSettings()),
             dict(exercise='elbow_flexion_extension', side='left', settings=KneeSettings()),
             dict(exercise='elbow_flexion_extension', side='both', settings=ElbowSettings()),
-            dict(exercise='elbow_flexion_extension', side='left', settings=ElbowSettings(), preparation=True),
             dict(exercise='elbow_flexion_extension', side='left', settings=ElbowSettings(), focus_region=(0, 0, 1, 1)),
             dict(exercise='trunk_side_bend', side='both', settings=KneeSettings()),
             dict(exercise='trunk_side_bend', side='left', settings=TrunkSettings()),
-            dict(exercise='trunk_side_bend', side='both', settings=TrunkSettings(), preparation=True),
             dict(exercise='trunk_side_bend', side='both', settings=TrunkSettings(), focus_region=(0, 0, 1, 1)),
             dict(exercise='knee_extension', side='left', settings=ElbowSettings()),
             dict(exercise='knee_extension', side='left', settings=TrunkSettings()),
@@ -192,39 +190,6 @@ class PipelineTests(unittest.TestCase):
         _, angle, reason = measure_pose(self.cv2, mp, detector, frame, 2, 'right', KneeSettings())
         self.assertIsNone(angle)
         self.assertEqual(reason, 'keypoints_missing')
-
-    def test_preparation_defaults_to_full_frame_without_crop_thrashing(self):
-        from types import SimpleNamespace as Point
-        points=[Point(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
-        for i,x,y in ((12,.5,.2),(24,.5,.5),(26,.75,.5),(28,.75,.9)):
-            points[i].x,points[i].y=x,y
-        objects=[dict(label='chair',score=.9,box=[.4,.4,.9,1])]
-        updates=[]
-        with mock.patch('rehab_records.preparation.YoloObjects') as factory:
-            factory.return_value.detect.return_value=objects
-            self.run_camera([([points],90,'keypoints_missing'),([points],90,'keypoints_missing')],
-                            preparation=True,progress=updates.append)
-        for call in self.measurement.call_args_list:
-            self.assertNotIn('region',call.kwargs)
-        self.assertIsNone(updates[0]['preparation']['focus_region'])
-
-    def test_preparation_crop_is_reset_on_loss_before_full_frame_reacquisition(self):
-        from types import SimpleNamespace as Point
-        points=[Point(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
-        for i,x,y in ((12,.5,.2),(24,.5,.5),(26,.75,.5),(28,.75,.9)):
-            points[i].x,points[i].y=x,y
-        objects=[dict(label='chair',score=.9,box=[.4,.4,.9,1])]
-        updates=[]
-        with mock.patch('rehab_records.preparation.YoloObjects') as factory:
-            factory.return_value.detect.return_value=objects
-            result=self.run_camera([([points],90,'keypoints_missing'),([],None,'no_detection'),
-                                    ([points],90,'keypoints_missing')],preparation=True,use_focus_crop=True,progress=updates.append)
-        self.assertNotIn('region',self.measurement.call_args_list[0].kwargs)
-        self.assertIn('region',self.measurement.call_args_list[1].kwargs)
-        self.assertNotIn('region',self.measurement.call_args_list[2].kwargs)
-        self.assertIsNone(updates[1]['preparation']['focus_region'])
-        self.assertFalse(updates[1]['preparation']['eligible'])
-        self.assertEqual(result['kind'],'preparation')
 
     def test_cropped_measurement_maps_back_before_angle_calculation(self):
         from types import SimpleNamespace as Point
@@ -458,7 +423,13 @@ class LiveGuiTests(unittest.TestCase):
 
     def test_controls_fit_default_window(self):
         self.dialog.update()
+        self.assertFalse(self.dialog.advanced_visible)
         self.assertTrue(self.dialog.stop_button.winfo_ismapped())
+        self.assertLessEqual(self.dialog.stop_button.winfo_rooty() + self.dialog.stop_button.winfo_height(),
+                             self.dialog.winfo_rooty() + self.dialog.winfo_height())
+        self.dialog.toggle_advanced()
+        self.dialog.update()
+        self.assertTrue(self.dialog.advanced_visible)
         self.assertLessEqual(self.dialog.stop_button.winfo_rooty() + self.dialog.stop_button.winfo_height(),
                              self.dialog.winfo_rooty() + self.dialog.winfo_height())
 

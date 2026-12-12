@@ -172,6 +172,9 @@ class RecordViewerTests(unittest.TestCase):
     def test_video_invalid_parameters_do_not_start(self):
         self.viewer.open_video()
         dialog=self.viewer.video_dialog
+        self.assertFalse(dialog.advanced_visible)
+        dialog.toggle_advanced()
+        self.assertTrue(dialog.advanced_visible)
         dialog.start()
         self.assertFalse(dialog.running)
         self.assertIn("勾選",dialog.message.get())
@@ -180,6 +183,21 @@ class RecordViewerTests(unittest.TestCase):
         dialog.start()
         self.assertFalse(dialog.running)
         self.assertIn("無法開始",dialog.message.get())
+
+    def test_dev_bar_toggle_and_unsaved_model_record_guard(self):
+        self.assertFalse(self.viewer.dev_visible)
+        self.viewer.toggle_dev_bar()
+        self.assertTrue(self.viewer.dev_visible)
+        record = load_records(EXAMPLES / "t2.json")[0]
+        record["record_id"] = "unsaved-model-guard"
+        record["source"] = {"kind": "model", "reference": "mocked"}
+        self.viewer.accept_video(VideoAnalysis(record, {"video_filename": "demo.mp4"}, []))
+        self.assertTrue(self.viewer.has_unsaved_model_records)
+        with mock.patch("rehab_records.gui.messagebox.askyesno", return_value=False) as ask:
+            self.viewer.load_demo()
+            ask.assert_called_once()
+        self.assertFalse(self.viewer.busy)
+        self.assertEqual([r["record_id"] for r in self.viewer.records], ["unsaved-model-guard"])
 
     def test_elbow_video_requires_side_and_passes_hold_to_analysis_and_review(self):
         exercise = "elbow_flexion_extension"
