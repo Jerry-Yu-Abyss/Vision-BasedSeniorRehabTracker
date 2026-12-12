@@ -46,18 +46,15 @@ class ReadinessState:
 
     def labels(self, context, now):
         if not self.current(context, now):
-            return ['未知／等待影像'] * 3
+            return ['未知／等待影像']
         names = {'candidate': '影像相符', 'review': '需人工確認', 'unknown': '無法確認', 'adjust': '需核對／調整'}
-        return [names[check['status']] for check in self.report['checks']]
+        return [names[check['status']] for check in self.report['checks'][:1]]
 
     def explanation(self, context, now):
         if not self.current(context, now):
             return self.reason or '影像已逾時，請等待新的準備影像。'
-        names = ('椅子與坐姿', '腳部可見性', '起始膝角')
-        lines = [f"{name}：{check.get('message', '尚無詳細判讀')}"
-                 for name, check in zip(names, self.report['checks'])]
-        if 'chair_fit' in self.report:
-            lines.append('椅高相對參考：' + self.report['chair_fit']['message'])
+        check = self.report['checks'][0]
+        lines = [f"椅子與坐姿：{check.get('message', '尚無詳細判讀')}"]
         diagnostic = self.report.get('side_diagnostic', {})
         if diagnostic.get('status') == 'review':
             lines.append('側別提示：' + diagnostic['message'])
@@ -164,17 +161,12 @@ def relative_chair_fit(points, width, height, side, visibility):
 
 def assess_preparation(objects, poses, width, height, side, visibility=.65):
     """YOLO supplies chairs only; associate a unique full-sized pose to a chair."""
-    checks = [_check('unknown', '尚無足夠影像判讀椅子與坐姿'),
-              _check('unknown', '尚無可確認腳部；接觸仍需人工核對'),
-              _check('unknown', '尚無有效起始膝角')]
+    checks = [_check('unknown', '尚無足夠影像判讀椅子與坐姿')]
     chairs = [obj for obj in objects if obj['label'] == 'chair']
     report = dict(checks=checks, side=side, angle_deg=None, eligible=False,
                   source='YOLOX_s chair + MediaPipe Full', prototype=True,
                   pose_count=len(poses), chair_count=len(chairs), matched_pose_count=0,
-                  knee_reference_deg=[75,105],
-                  side_diagnostic=dict(status='unknown', message='尚無唯一姿態可比較側別'),
-                  chair_fit=dict(status='unknown',mode='relative',height_cm=None,
-                                 message='尚無唯一椅子／姿態對應，不能判定相對適配'))
+                  side_diagnostic=dict(status='unknown', message='尚無唯一姿態可比較側別'))
     if not chairs:
         checks[0] = _check('unknown','未偵測到椅子；請讓椅背、座面及椅腳盡量入鏡')
         return report, []
@@ -225,15 +217,6 @@ def assess_preparation(objects, poses, width, height, side, visibility=.65):
         report['side_diagnostic'] = dict(status='available' if angle is not None else 'unknown',
             message='仍依所選側判讀，不借用另一側關鍵點')
     report['angle_deg'] = round(angle,1) if angle is not None else None
-    checks[2] = _check('unknown','所選側髖／膝／踝缺漏；請避開筆電遮擋，核對活動側') if angle is None else _check(
-        'candidate' if 75 <= angle <= 105 else 'adjust',f'膝角 {angle:.1f}°；工程參考 75–105°，非臨床門檻')
-    near = (27,29,31) if side == 'left' else (28,30,32)
-    far = (28,30,32) if side == 'left' else (27,29,31)
-    near_visible = all(_visible(points[i],visibility) for i in near)
-    far_visible = all(_visible(points[i],visibility) for i in far)
-    checks[1] = _check('review' if near_visible else 'unknown',
-        ('所選側腳部可見；' if near_visible else '所選側腳部缺漏；') +
-        ('另一側可見，' if far_visible else '另一側可能被遮擋，') + '接地仍需人工確認')
     shoulder,hip,knee = points[shoulder_id],points[hip_id],points[knee_id]
     if not all(_visible(points[i],visibility) for i in (shoulder_id,hip_id)):
         checks[0] = _check('unknown','椅子已定位，但所選側肩髖證據不足；請核對側別與遮擋')
@@ -245,8 +228,7 @@ def assess_preparation(objects, poses, width, height, side, visibility=.65):
         sitting = shoulder.y < hip.y and torso <= 30 and thigh <= 30
         checks[0] = _check('candidate' if sitting else 'adjust',
             '椅子與所選側坐姿相符；實際支撐仍需人工確認' if sitting else '可見坐姿未符合原型參考；請核對遮擋、機位及側別')
-    report['chair_fit'] = relative_chair_fit(points,width,height,side,visibility)
-    report['eligible'] = checks[0]['status'] == checks[2]['status'] == 'candidate' and report['chair_fit']['status'] == 'candidate'
+    report['eligible'] = checks[0]['status'] == 'candidate'
     return report,[points]
 
 

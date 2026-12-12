@@ -27,9 +27,12 @@ GUIDES = {
                         "坐正 → 向本人一側彎 → 回中 → 換側",
                         "只歪頭不計次；本人左右不隨鏡像反轉。"),
 }
-CHECKS = ("椅子與坐姿（相對參考）", "雙腳平放地面", "起始膝部約呈直角（準備參考）")
+CHECKS = ("椅子與坐姿",)
 CHECK_OPTIONS = ("未核對", "已核對", "需調整", "無法確認")
-VIDEO_BUTTON_TEXT = {"knee_extension": "使用伸膝影片…", "elbow_flexion_extension": "使用屈伸肘影片…"}
+VIDEO_BUTTON_TEXT = {"knee_extension": "使用伸膝影片…", "elbow_flexion_extension": "使用屈伸肘影片…",
+                     "trunk_side_bend": "使用軀幹側彎影片…"}
+LIVE_BUTTON_TEXT = {"knee_extension": "復健師開始訓練", "elbow_flexion_extension": "Camo 即時屈伸肘…",
+                    "trunk_side_bend": "Camo 即時軀幹側彎…"}
 
 
 def demo_record(exercise, sides, subject, started_at, limited=True):
@@ -184,9 +187,9 @@ class RehabMVP:
         self.precheck_text = tk.StringVar(value='開啟鏡頭後自動更新，訓練仍由復健師開始。')
         ttk.Label(auto, textvariable=self.precheck_text, wraplength=420, foreground='#586b7c').pack(anchor='w', pady=4)
         self.contact_confirmed = tk.BooleanVar(value=False)
-        self.contact_button = ttk.Checkbutton(auto, text='已人工確認坐穩、椅面支撐與雙腳接地', variable=self.contact_confirmed)
+        self.contact_button = ttk.Checkbutton(auto, text='已人工確認坐穩與椅面支撐', variable=self.contact_confirmed)
         self.contact_button.pack(anchor='w')
-        ttk.Label(left, text="影像不保證支撐或腳底接觸；準備檢查不計次、不新增訓練紀錄。",
+        ttk.Label(left, text="影像不保證實際坐穩或椅面支撐；準備檢查不計次、不新增訓練紀錄。",
                   foreground="#586b7c", wraplength=420).grid(row=6, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.camera = tk.StringVar()
         self.points = tk.StringVar()
@@ -262,13 +265,14 @@ class RehabMVP:
         self.tip.set(tip)
         support = {
             "knee_extension": "伸膝可使用本機影片或 Camo 即時分析；參數為試驗值，須人工核對。",
-            "elbow_flexion_extension": "屈伸肘可使用本機影片。請在分析視窗確認活動側與側拍取景。",
-            "trunk_side_bend": "側彎目前提供合成示範與紀錄查詢。",
+            "elbow_flexion_extension": "屈伸肘可使用本機影片或 Camo 即時分析。請在分析視窗確認活動側與側拍取景。",
+            "trunk_side_bend": "側彎可使用正面本機影片或 Camo 即時分析，分別記錄本人左右側；請核對取景與鏡像。",
         }
         self.support.set(support[key])
         self.video_button.configure(text=VIDEO_BUTTON_TEXT.get(key, "使用本機影片…"),
                                     state="normal" if key in VIDEO_BUTTON_TEXT and not self.running else "disabled")
-        self.live_button.configure(state="normal" if key == "knee_extension" and not self.running else "disabled")
+        self.live_button.configure(text=LIVE_BUTTON_TEXT.get(key, "Camo 即時分析…"),
+                                   state="normal" if key in LIVE_BUTTON_TEXT and not self.running else "disabled")
         self.precheck_button.configure(state='normal' if key == 'knee_extension' and not self.running else 'disabled')
         self.check_changed()
         self.draw_guide()
@@ -279,7 +283,7 @@ class RehabMVP:
         if all(v.get() == "已核對" for v in self.checks):
             self.message.set("準備項目已人工核對。可開始合成示範，或使用支援的影片分析。")
         else:
-            self.message.set("請人工核對坐姿；需調整或無法確認時，先核對腳位、椅面與機位。")
+            self.message.set("請人工核對椅子與坐姿；需調整或無法確認時，先核對椅面與機位。")
 
     def draw_guide(self):
         if self.precheck_session is not None or self.precheck_opening:
@@ -315,10 +319,10 @@ class RehabMVP:
             return False
         if self.check_mode.get() == 'auto':
             if not self.readiness.can_train(self.preparation_context(), time.monotonic(), self.contact_confirmed.get()):
-                self.message.set('尚未完成準備：請等待有效且穩定的即時影像，並由復健師確認坐穩、支撐與腳底接觸。')
+                self.message.set('尚未完成準備：請等待椅子與坐姿影像穩定，並由復健師確認坐穩與椅面支撐。')
                 return False
         elif not all(v.get() == "已核對" for v in self.checks):
-            self.message.set("尚未完成準備：請人工核對全部三項；無法確認時先調整機位與腳位。")
+            self.message.set("尚未完成準備：請人工核對椅子與坐姿；無法確認時先調整機位與坐姿。")
             return False
         if self.viewer.busy:
             self.message.set("紀錄正在讀寫，請完成後再開始。")
@@ -342,7 +346,7 @@ class RehabMVP:
             widget.configure(state="disabled" if running else ("readonly" if isinstance(widget, ttk.Combobox) else "normal"))
         self.demo_button.configure(state="disabled" if running else "normal")
         self.video_button.configure(state="normal" if not running and self.exercise_key() in VIDEO_BUTTON_TEXT else "disabled")
-        self.live_button.configure(state="normal" if not running and self.exercise_key() == "knee_extension" else "disabled")
+        self.live_button.configure(state="normal" if not running and self.exercise_key() in LIVE_BUTTON_TEXT else "disabled")
         self.precheck_button.configure(state='normal' if not running and self.exercise_key() == 'knee_extension' and self.check_mode.get() == 'auto' else 'disabled')
         self.contact_button.configure(state='normal' if not running and self.check_mode.get() == 'auto' else 'disabled')
         self.cancel_button.configure(state="normal" if running else "disabled")
@@ -397,14 +401,16 @@ class RehabMVP:
         exercise = self.exercise_key()
         if self.running or exercise not in VIDEO_BUTTON_TEXT:
             return
-        if exercise == "elbow_flexion_extension":
+        if exercise in ("elbow_flexion_extension", "trunk_side_bend"):
             dialog = self.viewer.open_video(exercise=exercise)
             if dialog is None:
                 self.message.set(self.viewer.feedback.get())
                 return
             dialog.values["subject"].set(self.subject.get().strip())
             dialog.values["started_at"].set(self.stamp.get())
-            self.message.set("已開啟屈伸肘影片分析。請選擇影片及片中活動側，核對取景後開始分析。")
+            message = ("請選擇影片並核對正面取景與鏡像設定。" if exercise == "trunk_side_bend"
+                       else "請選擇影片及片中活動側，核對取景後開始分析。")
+            self.message.set(f"已開啟{dialog.exercise_label}影片分析。{message}")
             return
         if not self.prepared():
             return
@@ -441,7 +447,25 @@ class RehabMVP:
         self.viewer.close()
 
     def start_live(self):
-        if self.running or self.exercise_key() != "knee_extension" or not self.prepared():
+        exercise = self.exercise_key()
+        if self.running or exercise not in LIVE_BUTTON_TEXT:
+            return
+        if exercise in ("elbow_flexion_extension", "trunk_side_bend"):
+            if not self.subject.get().strip():
+                self.message.set("無法開始：請填寫去識別個案代碼")
+                return
+            dialog = self.viewer.open_live(exercise=exercise)
+            if dialog is None:
+                self.message.set(self.viewer.feedback.get())
+                return
+            dialog.values['subject'].set(self.subject.get().strip())
+            dialog.values['index'].set(self.precheck_index.get())
+            dialog.confirmed.set(False)
+            guide = ("請核對正面取景、雙肩雙髖與鏡像設定後再開始。" if exercise == "trunk_side_bend"
+                     else "請選擇本人活動側並核對側拍取景後再開始。")
+            self.message.set(f"已開啟 Camo 即時{dialog.exercise_label}。{guide}停止後到紀錄頁查看。")
+            return
+        if not self.prepared():
             return
         if not self.subject.get().strip():
             self.message.set("無法開始：請填寫去識別個案代碼")
@@ -538,7 +562,7 @@ class RehabMVP:
             (label.grid if automatic else label.grid_remove)()
         self.contact_button.configure(state='normal' if automatic else 'disabled')
         self.precheck_button.configure(state='normal' if automatic and self.exercise_key() == 'knee_extension' else 'disabled')
-        self.message.set('自動模式：狀態持續更新，訓練由復健師按開始。' if automatic else '人工模式：請完成三項人工檢核後再開始。')
+        self.message.set('自動模式：狀態持續更新，訓練由復健師按開始。' if automatic else '人工模式：請完成椅子與坐姿人工檢核後再開始。')
 
     def receive_precheck(self, report):
         self.readiness.update(report, self.preparation_context(), time.monotonic())

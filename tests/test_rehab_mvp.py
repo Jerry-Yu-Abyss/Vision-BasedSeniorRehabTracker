@@ -79,9 +79,10 @@ class MVPFlowTests(unittest.TestCase):
         self.root.update()
 
     def test_preparation_gate_blocks_unconfirmed_adjust_and_unreadable(self):
+        self.assertEqual(len(self.app.checks), 1)
         for value in ("未核對", "需調整", "無法確認"):
             self.prepare()
-            self.app.checks[1].set(value)
+            self.app.checks[0].set(value)
             self.app.start_demo()
             self.assertFalse(self.app.running)
             self.assertFalse(self.app.viewer.records)
@@ -111,7 +112,18 @@ class MVPFlowTests(unittest.TestCase):
         self.app.change_exercise()
         self.assertEqual(self.app.side.get(), "本人左右側")
         self.assertTrue(all(v.get() == "未核對" for v in self.app.checks))
-        self.assertTrue(self.app.video_button.instate(["disabled"]))
+        self.assertFalse(self.app.video_button.instate(["disabled"]))
+        self.assertFalse(self.app.live_button.instate(["disabled"]))
+        self.app.video_button.invoke()
+        dialog = self.app.viewer.video_dialog
+        self.assertEqual(dialog.exercise, "trunk_side_bend")
+        self.assertFalse(dialog.confirmed.get())
+        dialog.close()
+        self.app.live_button.invoke()
+        live_dialog = self.app.viewer.live_dialog
+        self.assertEqual(live_dialog.exercise, "trunk_side_bend")
+        self.assertFalse(live_dialog.confirmed.get())
+        live_dialog.close()
         self.prepare()
         self.app.start_demo()
         self.finish()
@@ -142,7 +154,7 @@ class MVPFlowTests(unittest.TestCase):
         self.app.exercise.set(EXERCISE_NAMES["elbow_flexion_extension"])
         self.app.change_exercise()
         self.assertFalse(self.app.video_button.instate(["disabled"]))
-        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertFalse(self.app.live_button.instate(["disabled"]))
         self.assertTrue(all(variable.get() == "未核對" for variable in self.app.checks))
 
         self.app.video_button.invoke()
@@ -152,6 +164,14 @@ class MVPFlowTests(unittest.TestCase):
         self.assertEqual(dialog.values["started_at"].get(), STAMP)
         self.assertEqual(dialog.values["side"].get(), "")
         self.assertFalse(dialog.confirmed.get())
+        dialog.close()
+
+        self.app.live_button.invoke()
+        live_dialog = self.app.viewer.live_dialog
+        self.assertEqual(live_dialog.exercise, "elbow_flexion_extension")
+        self.assertEqual(live_dialog.values["subject"].get(), "synthetic-elbow-test")
+        self.assertEqual(live_dialog.values["side"].get(), "")
+        self.assertFalse(live_dialog.confirmed.get())
 
     def test_empty_subject_or_bad_time_cannot_start(self):
         self.prepare()

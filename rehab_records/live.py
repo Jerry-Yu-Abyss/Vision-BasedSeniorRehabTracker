@@ -19,24 +19,38 @@ import time
 import uuid
 
 from . import SCHEMA_VERSION, validate_record
+from .elbow import ELBOW_COUNTER_VERSION, ELBOW_POINTS, ElbowCounter, ElbowSettings
 from .knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings
 from .pose_focus import pose_focus_roi
+from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings
 from .video import (MODEL_PATH, MODEL_URL, VideoAnalysis, create_pose_detector,
                     load_pose_runtime, measure_pose)
 
 BACKENDS = ("MSMF", "DSHOW") if sys.platform == "win32" else ("AUTO",)
+LIVE_EXERCISES = ("knee_extension", "elbow_flexion_extension", "trunk_side_bend")
 SKELETON = ((11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
             (11, 23), (12, 24), (23, 24), (23, 25), (25, 27),
             (24, 26), (26, 28), (27, 29), (29, 31), (28, 30), (30, 32))
 
 
-def validate_camera_input(index, backend, side, subject_id, settings):
+def validate_camera_input(index, backend, side, subject_id, settings, *, exercise="knee_extension"):
+    if exercise not in LIVE_EXERCISES:
+        raise ValueError("即時鏡頭目前支援伸膝、屈伸肘與軀幹側彎")
     if type(index) is not int or not 0 <= index <= 99:
         raise ValueError("鏡頭索引須為 0–99 的整數")
     if backend not in BACKENDS:
         raise ValueError("不支援的鏡頭後端")
-    if side not in ("left", "right") or not isinstance(subject_id, str) or not subject_id.strip():
+    allowed_sides = ("both",) if exercise == "trunk_side_bend" else ("left", "right")
+    if side not in allowed_sides or not isinstance(subject_id, str) or not subject_id.strip():
         raise ValueError("請選本人側別，並填寫去識別個案代碼")
+    expected_types = {
+        "knee_extension": (KneeSettings, "伸膝即時鏡頭須使用膝角設定"),
+        "elbow_flexion_extension": (ElbowSettings, "屈伸肘即時鏡頭須使用肘角設定"),
+        "trunk_side_bend": (TrunkSettings, "軀幹側彎即時鏡頭須使用側彎角設定"),
+    }
+    expected_type, type_error = expected_types[exercise]
+    if not isinstance(settings, expected_type):
+        raise ValueError(type_error)
     settings.validate()
 
 
@@ -96,40 +110,59 @@ class FrameHealth:
             self.black_since = None
 
 
-def draw_pose(cv2, frame, landmarks, visibility, side=None):
+def draw_pose(cv2, frame, landmarks, visibility, side=None, *, exercise="knee_extension", valid=True):
     if len(landmarks) != 1:
         return
     height, width = frame.shape[:2]
     points = {}
-    selected = {11,23,25,27,29,31} if side == 'left' else {12,24,26,28,30,32} if side == 'right' else set(range(33))
+    if exercise == "trunk_side_bend":
+        selected = set(TRUNK_POINTS)
+    elif exercise == "elbow_flexion_extension":
+        selected = set(ELBOW_POINTS[side]) if side in ELBOW_POINTS else {11, 13, 15, 12, 14, 16}
+    else:
+        selected = {11,23,25,27,29,31} if side == 'left' else {12,24,26,28,30,32} if side == 'right' else set(range(33))
     for i, point in enumerate(landmarks[0]):
         if i not in selected:
             continue
         values = (point.x, point.y, point.visibility, point.presence)
         if all(v is not None and math.isfinite(v) for v in values) and min(values[2:]) >= visibility and 0 <= point.x <= 1 and 0 <= point.y <= 1:
             points[i] = (round(point.x * width), round(point.y * height))
+    line_color = (40, 200, 70) if valid else (0, 130, 255)
     for a, b in SKELETON:
         if a in points and b in points:
-            cv2.line(frame, points[a], points[b], (40, 200, 70), 2)
+            cv2.line(frame, points[a], points[b], line_color, 2)
+    if exercise == "trunk_side_bend" and all(index in points for index in TRUNK_POINTS):
+        shoulders = (round((points[11][0] + points[12][0]) / 2), round((points[11][1] + points[12][1]) / 2))
+        hips = (round((points[23][0] + points[24][0]) / 2), round((points[23][1] + points[24][1]) / 2))
+        cv2.line(frame, hips, shoulders, (0, 220, 255) if valid else (0, 130, 255), 3)
     for point in points.values():
         cv2.circle(frame, point, 4, (0, 220, 255), -1)
 
 
 def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                    stop=None, progress=None, model_path=MODEL_PATH, max_frames=None,
-                   preparation=False, focus_region=None, use_focus_crop=False):
+                   preparation=False, focus_region=None, use_focus_crop=False,
+                   exercise="knee_extension"):
     """Synchronous core for the child process and opt-in hardware smoke tests.
 
     Only a normal stop returns a record. Capture/inference errors raise and
     discard this session; previously saved records are unaffected.
     """
+    if exercise not in LIVE_EXERCISES:
+        raise ValueError("即時鏡頭目前支援伸膝、屈伸肘與軀幹側彎")
+    if preparation and exercise != "knee_extension":
+        raise ValueError("YOLO 準備檢查目前僅支援伸膝")
+    is_trunk = exercise == "trunk_side_bend"
     backend = backend or BACKENDS[0]
-    settings = settings or KneeSettings()
-    validate_camera_input(index, backend, side, subject_id, settings)
-    if focus_region is not None and (not isinstance(focus_region,(list,tuple)) or len(focus_region) != 4 or
+    if settings is None:
+        settings = (TrunkSettings() if is_trunk else
+                    ElbowSettings() if exercise == "elbow_flexion_extension" else KneeSettings())
+    validate_camera_input(index, backend, side, subject_id, settings, exercise=exercise)
+    if focus_region is not None and (exercise != "knee_extension" or
+            not isinstance(focus_region,(list,tuple)) or len(focus_region) != 4 or
             not all(isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) for v in focus_region) or
             not 0 <= focus_region[0] < focus_region[2] <= 1 or not 0 <= focus_region[1] < focus_region[3] <= 1):
-        raise ValueError('姿態裁切範圍須為有效的原圖比例座標')
+        raise ValueError('姿態裁切範圍須為有效的原圖比例座標（僅支援伸膝）')
     stop = stop if stop is not None else threading.Event()
     if stop.is_set():
         return None
@@ -140,7 +173,18 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
     packets = queue.Queue(maxsize=1)
     capture_stop = threading.Event()
     reader = threading.Thread(target=_capture, args=(cv2, index, backend, packets, capture_stop), daemon=True)
-    counter = KneeCounter(side, settings)
+    if is_trunk:
+        counter = TrunkCounter(settings)
+        counter_version = TRUNK_COUNTER_VERSION
+        angle_definition = "2D pixel hip-midpoint to shoulder-midpoint from vertical, degrees (+left, -right)"
+    elif exercise == "elbow_flexion_extension":
+        counter = ElbowCounter(side, settings)
+        counter_version = ELBOW_COUNTER_VERSION
+        angle_definition = "2D pixel shoulder-elbow-wrist inner angle; degrees"
+    else:
+        counter = KneeCounter(side, settings)
+        counter_version = COUNTER_VERSION
+        angle_definition = "2D pixel hip-knee-ankle inner angle; degrees"
     smoother = AngleSmoother(window=3 if settings.settle_ms > 0 else 1)
     health = FrameHealth()
     frames = pose_frames = usable_frames = 0
@@ -188,9 +232,9 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                 if region is not None:
                     if crop_detector is None:
                         crop_detector = crop_stack.enter_context(create_pose_detector(mp,model_bytes))
-                    landmarks,angle,reason = measure_pose(cv2,mp,crop_detector,frame,timestamp,side,settings,region=region)
+                    landmarks,angle,reason = measure_pose(cv2,mp,crop_detector,frame,timestamp,side,settings,region=region,exercise=exercise)
                 else:
-                    landmarks,angle,reason = measure_pose(cv2,mp,detector,frame,timestamp,side,settings)
+                    landmarks,angle,reason = measure_pose(cv2,mp,detector,frame,timestamp,side,settings,exercise=exercise)
                 report = None
                 if preparation:
                     objects = objects_model.detect(frame)
@@ -222,7 +266,7 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                 if progress is not None and time.monotonic() - preview_at >= .15:
                     if preparation:
                         draw_objects(cv2, frame, objects)
-                    draw_pose(cv2, frame, landmarks, settings.visibility, side)
+                    draw_pose(cv2, frame, landmarks, settings.visibility, side, exercise=exercise, valid=angle is not None)
                     h, w = frame.shape[:2]
                     scale = min(720 / w, 360 / h, 1)
                     thumb = cv2.resize(frame, (max(1, round(w * scale)), max(1, round(h * scale))))
@@ -232,6 +276,10 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                     progress(dict(png=png.tobytes(), frame=frames, time_ms=timestamp,
                                   angle=angle, phase=phase, reason=None if angle is not None else reason,
                                   people=len(landmarks), complete=sum(e['kind'] == 'complete' for e in counter.events),
+                                  complete_by_side=dict(
+                                      left=sum(e['kind'] == 'complete' and e['side'] == 'left' for e in counter.events),
+                                      right=sum(e['kind'] == 'complete' and e['side'] == 'right' for e in counter.events),
+                                  ),
                                   preparation=report,
                                   fps=round(frames / max(.001, time.monotonic() - first_at), 1)))
                     preview_at = time.monotonic()
@@ -243,23 +291,25 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                         model='YOLOX_s COCO + MediaPipe Full', images_saved=False)
         duration = max(last_ms + 1, round((time.monotonic() - first_at) * 1000))
         summary = counter.finish(duration)
+        summaries = summary if is_trunk else [summary]
         identity = uuid.uuid4().hex
         metadata = dict(input_kind="live_camera", source_label=f"即時鏡頭 {index}／{backend}",
-                        camera_index=index, backend=backend, counter_version=COUNTER_VERSION,
+                        camera_index=index, backend=backend, counter_version=counter_version,
                         model="Pose Landmarker Full float16/1", model_url=MODEL_URL, model_sha256=model_hash,
                         settings=settings.to_dict(), side=side, decoded_frames=frames,
                         resolution=dict(width=int(frame.shape[1]), height=int(frame.shape[0])),
                         pose_frames=pose_frames, usable_frames=usable_frames,
                         timestamp_basis="capture_monotonic_ms", prototype=True, video_saved=False,
                         processing_fps=round(frames * 1000 / duration, 2),
-                        angle_definition="2D pixel hip-knee-ankle inner angle; degrees",
+                        angle_definition=angle_definition,
                         packages={name: importlib.metadata.version(name) for name in ('mediapipe', 'opencv-contrib-python', 'numpy')})
         record = dict(schema_version=SCHEMA_VERSION, record_id="live-" + identity, session_id="session-" + identity,
-                      subject_id=subject_id.strip(), started_at=started_at, exercise="knee_extension", sides=[side],
+                      subject_id=subject_id.strip(), started_at=started_at, exercise=exercise,
+                      sides=["left", "right"] if is_trunk else [side],
                       source=dict(kind="model", reference=json.dumps(metadata, ensure_ascii=False, separators=(',', ':'))),
-                      status=("limited" if summary['gap_segments'] else "ok") if pose_frames else "no_detection",
+                      status=("limited" if any(item['gap_segments'] for item in summaries) else "ok") if pose_frames else "no_detection",
                       duration_ms=duration, events=counter.events if pose_frames else [],
-                      summaries=[summary] if pose_frames else None, error=None)
+                      summaries=summaries if pose_frames else None, error=None)
         validate_record(record)
         return VideoAnalysis(record, metadata, [])
     finally:

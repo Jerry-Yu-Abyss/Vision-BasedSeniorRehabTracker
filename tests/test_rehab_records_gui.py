@@ -223,6 +223,42 @@ class RecordViewerTests(unittest.TestCase):
             dialog.review_button.invoke()
             review.assert_called_once_with(dialog, result)
 
+    def test_trunk_video_confirms_framing_and_passes_bilateral_settings(self):
+        exercise = "trunk_side_bend"
+        dialog = self.viewer.open_video(exercise=exercise)
+        record = load_records(EXAMPLES / "t7-side-specific.json")[0]
+        record["source"] = {"kind": "model", "reference": "mocked inference"}
+        result = VideoAnalysis(record, {"video_filename": "trunk.avi"}, [])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "trunk.avi"
+            path.write_bytes(b"test")
+            dialog.confirmed.set(True)
+            dialog.mirrored.set(True)
+            self.assertFalse(dialog.confirmed.get())
+            dialog.path.set(str(path))
+            self.assertFalse(dialog.mirrored.get())
+            with mock.patch("rehab_records.video_view.analyse_video", return_value=result) as analyse:
+                dialog.start()
+                analyse.assert_not_called()
+                self.assertIn("正面取景", dialog.message.get())
+                dialog.mirrored.set(True)
+                dialog.confirmed.set(True)
+                dialog.values["left_target_angle"].set("25")
+                dialog.values["right_target_angle"].set("20")
+                dialog.values["hold_ms"].set("250")
+                dialog.start()
+                self.wait_video(dialog)
+            analyse.assert_called_once()
+            self.assertEqual(analyse.call_args.kwargs["exercise"], exercise)
+            self.assertEqual(analyse.call_args.kwargs["side"], "both")
+            settings = analyse.call_args.kwargs["settings"]
+            self.assertEqual((settings.left_target_angle, settings.right_target_angle, settings.hold_ms), (25, 20, 250))
+            self.assertTrue(settings.mirrored)
+        self.assertEqual(self.viewer.records, [record])
+        self.assertIn("本人左側 完整 0、部分 0、缺漏 1", dialog.message.get())
+        self.assertIn("本人右側 完整 1、部分 0、缺漏 0", dialog.message.get())
+        self.assertTrue(dialog.review_button.instate(["!disabled"]))
+
     def test_video_failure_then_retry_preserves_and_appends_record(self):
         from rehab_records.video import VideoAnalysis
         self.viewer.set_records(load_records(EXAMPLES/'t8-records.json'),'t8.json')

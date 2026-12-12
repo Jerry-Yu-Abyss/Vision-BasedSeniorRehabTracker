@@ -34,21 +34,36 @@ class GeometryTests(unittest.TestCase):
         objects, points = scene()
         report, selected = assess_preparation(objects, [points], 640, 480, 'left')
         self.assertTrue(report['eligible'])
+        self.assertEqual(len(report['checks']), 1)
+        self.assertEqual(report['checks'][0]['status'], 'candidate')
+        self.assertIn('人工確認', report['checks'][0]['message'])
         self.assertAlmostEqual(report['angle_deg'], 90)
-        self.assertEqual(report['checks'][1]['status'], 'review')
-        self.assertIn('人工確認', report['checks'][1]['message'])
         self.assertEqual(len(selected), 1)
         self.assertNotIn('已核對', str(report))
 
-    def test_straight_knee_occlusion_and_missing_chair_are_not_eligible(self):
+    def test_chair_and_sitting_only_ignores_foot_or_knee_angle_but_rejects_bad_sitting_or_missing_chair(self):
+        # Straight knee or occluded foot does not block chair-and-sitting readiness.
         objects, points = scene()
-        points[27].x, points[27].y = .95,.5
+        points[27].x, points[27].y = .95, .5
+        points[31].visibility = .1
         report, _ = assess_preparation(objects, [points], 640, 480, 'left')
-        self.assertEqual(report['checks'][2]['status'], 'adjust')
-        self.assertFalse(report['eligible'])
+        self.assertTrue(report['eligible'])
+        self.assertEqual(report['checks'][0]['status'], 'candidate')
+
+        # Missing knee landmark makes sitting posture unknown.
         points[25].visibility = .1
         report, _ = assess_preparation(objects, [points], 640, 480, 'left')
-        self.assertEqual(report['checks'][2]['status'], 'unknown')
+        self.assertEqual(report['checks'][0]['status'], 'unknown')
+        self.assertFalse(report['eligible'])
+
+        # Steeply angled thigh while hip is on the chair fails chair-and-sitting check.
+        objects, points = scene()
+        points[25].y = .82
+        report, _ = assess_preparation(objects, [points], 640, 480, 'left')
+        self.assertEqual(report['checks'][0]['status'], 'adjust')
+        self.assertFalse(report['eligible'])
+
+        # Missing chair fails readiness.
         objects, points = scene()
         report, _ = assess_preparation(objects[:1], [points], 640, 480, 'left')
         self.assertFalse(report['eligible'])
@@ -75,41 +90,21 @@ class GeometryTests(unittest.TestCase):
         report, selected=assess_preparation(objects,[points],640,480,'left')
         self.assertFalse(report['eligible']);self.assertEqual(selected,[])
 
-    def test_relative_height_never_reports_centimetres_or_ground_contact(self):
-        objects, points=scene()
-        report,_=assess_preparation(objects,[points],640,480,'left')
-        self.assertEqual(report['chair_fit']['status'],'candidate')
-        self.assertIsNone(report['chair_fit']['height_cm'])
-        self.assertIn('人工',report['chair_fit']['message'])
-        points[23].y=.2;points[11].y=.05
-        report,_=assess_preparation(objects,[points],640,480,'left')
-        self.assertFalse(report['eligible'])
-
-    def test_occluded_far_foot_is_reported_separately(self):
-        objects,points=scene();points[28].visibility=.1
-        report,_=assess_preparation(objects,[points],640,480,'left')
-        self.assertEqual(report['checks'][1]['status'],'review')
-        self.assertIn('另一側可能被遮擋',report['checks'][1]['message'])
-        points[31].visibility=.1
-        report,_=assess_preparation(objects,[points],640,480,'left')
-        self.assertEqual(report['chair_fit']['status'],'unknown')
-        self.assertFalse(report['eligible'])
-
-    def test_foot_position_mismatch_cannot_be_chair_height_evidence(self):
-        objects,points=scene();points[31].y=.2
-        report,_=assess_preparation(objects,[points],640,480,'left')
-        self.assertEqual(report['chair_fit']['status'],'unknown')
-        self.assertFalse(report['eligible'])
-
     def test_relative_high_and_low_are_tentative_and_missing_scale_stays_unknown(self):
         from rehab_records.preparation import relative_chair_fit
         _,points=scene()
+        fit = relative_chair_fit(points, 640, 480, 'left', .65)
+        self.assertEqual(fit['status'], 'candidate')
+        self.assertIsNone(fit['height_cm'])
+        self.assertIn('人工', fit['message'])
         points[23].y=.3
         high=relative_chair_fit(points,640,480,'left',.65)
         self.assertEqual(high['status'],'adjust');self.assertIn('可能偏高',high['message'])
         points[23].y=.7
         low=relative_chair_fit(points,640,480,'left',.65)
         self.assertEqual(low['status'],'adjust');self.assertIn('可能偏低',low['message'])
+        points[31].y=.2
+        self.assertEqual(relative_chair_fit(points,640,480,'left',.65)['status'],'unknown')
         points[27].y=points[25].y
         self.assertEqual(relative_chair_fit(points,640,480,'left',.65)['status'],'unknown')
 

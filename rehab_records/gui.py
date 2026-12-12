@@ -29,6 +29,14 @@ def display_count(value):
     return "未知" if value is None else str(value)
 
 
+def format_trunk_angle(angle):
+    if angle is None:
+        return "未知"
+    if round(angle, 1) == 0:
+        return "0.0°"
+    return f"{SIDE_NAMES['left' if angle > 0 else 'right']} {abs(angle):.1f}°"
+
+
 class RecordViewer(ttk.Frame):
     def __init__(self, root, parent=None):
         super().__init__(parent if parent is not None else root, padding=10)
@@ -217,28 +225,34 @@ class RecordViewer(ttk.Frame):
         self.video_dialog = VideoDialog(self.root, self.accept_video, exercise=exercise)
         return self.video_dialog
 
-    def open_live(self):
+    def open_live(self, *, exercise="knee_extension"):
         if not self.analysis_gate():
             self.feedback.set('請先在準備頁停止鏡頭，或由復健師開始訓練。')
             return
         if self.busy:
+            self.feedback.set("紀錄正在讀寫，請完成後再開啟即時鏡頭。")
             return
         if self.video_dialog is not None and self.video_dialog.winfo_exists():
             self.feedback.set("請先關閉影片分析，再開啟即時鏡頭。")
             self.video_dialog.lift()
             return
         if self.live_dialog is not None and self.live_dialog.winfo_exists():
+            message = ("目前的即時鏡頭視窗已開啟。" if self.live_dialog.exercise == exercise
+                       else "請先關閉目前的即時鏡頭，再切換動作。")
+            self.feedback.set(message)
             self.live_dialog.lift()
             return
         from .live_view import LiveDialog
-        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy)
+        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy, exercise=exercise)
+        return self.live_dialog
 
     def accept_live(self, result):
         self.set_records([*self.records, result.record], result.metadata['source_label'])
         self.table.selection_set(str(len(self.visible)-1))
         self.table.see(str(len(self.visible)-1))
         self.show_selection()
-        self.feedback.set("即時伸膝分析已加入清單；請核對結果，再匯出 JSON 保存。")
+        label = EXERCISE_NAMES.get(result.record['exercise'], "即時")
+        self.feedback.set(f"即時{label}分析已加入清單；請核對結果，再匯出 JSON 保存。")
 
     def accept_video(self, result):
         record = result.record

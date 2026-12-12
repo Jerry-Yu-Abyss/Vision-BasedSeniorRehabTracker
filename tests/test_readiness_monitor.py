@@ -15,8 +15,7 @@ CONTEXT = ('knee_extension', ('right',))
 
 def report(ready=True, side='right'):
     return dict(side=side, eligible=ready, stable=ready, frame_age_ms=50,
-                checks=[{'status': 'candidate' if ready else 'unknown'},
-                        {'status': 'unknown'}, {'status': 'candidate' if ready else 'adjust'}])
+                checks=[{'status': 'candidate' if ready else 'unknown'}])
 
 
 class Value:
@@ -59,14 +58,14 @@ def controller():
     app.stamp = Value('2026-12-12T12:00:00+08:00')
     app.precheck_index = Value('1')
     app.contact_confirmed = Value(False)
-    app.checks = [Value('未核對') for _ in range(3)]
-    app.auto_status = [Value('未知／等待影像') for _ in range(3)]
+    app.checks = [Value('未核對')]
+    app.auto_status = [Value('未知／等待影像')]
     app.message, app.precheck_text, app.preview_caption = Value(''), Value(''), Value('')
     app.precheck_button = mock.Mock()
     app.precheck_index_box = mock.Mock()
     app.contact_button = mock.Mock()
-    app.check_boxes = [mock.Mock() for _ in range(3)]
-    app.auto_labels = [mock.Mock() for _ in range(3)]
+    app.check_boxes = [mock.Mock()]
+    app.auto_labels = [mock.Mock()]
     app.canvas = mock.Mock()
     app.demo_frame = mock.Mock()
     app.canvas.winfo_width.return_value = 600
@@ -85,7 +84,7 @@ class ReadinessTests(unittest.TestCase):
     def test_expiry_context_change_and_old_frame_all_invalidate(self):
         state=ReadinessState();state.update(report(),CONTEXT,10)
         self.assertFalse(state.can_train(CONTEXT,12.1,True))
-        self.assertEqual(state.labels(CONTEXT,12.1), ['未知／等待影像']*3)
+        self.assertEqual(state.labels(CONTEXT,12.1), ['未知／等待影像'])
         self.assertFalse(state.can_train(('knee_extension',('left',)),10.1,True))
         self.assertFalse(state.update(dict(report(),frame_age_ms=2001),CONTEXT,11))
         self.assertIsNone(state.report)
@@ -110,11 +109,13 @@ class ReadinessTests(unittest.TestCase):
     def test_explanation_keeps_each_failure_reason_and_rejects_stale_details(self):
         state=ReadinessState()
         sample=report(False)
-        messages=['椅子可能遮擋', '遠側腳部缺漏', '活動側膝部不可見']
-        for check,message in zip(sample['checks'],messages):check['message']=message
+        sample['checks'][0]['message']='椅子可能遮擋'
         state.update(sample,CONTEXT,10)
-        for message in messages:self.assertIn(message,state.explanation(CONTEXT,10.5))
-        self.assertNotIn(messages[0],state.explanation(CONTEXT,13))
+        explanation=state.explanation(CONTEXT,10.5)
+        self.assertIn('椅子與坐姿：椅子可能遮擋',explanation)
+        self.assertNotIn('腳部可見性',explanation)
+        self.assertNotIn('起始膝角',explanation)
+        self.assertNotIn('椅子可能遮擋',state.explanation(CONTEXT,13))
         self.assertIn('逾時',state.explanation(CONTEXT,13))
 
 
@@ -126,7 +127,6 @@ class MonitorControllerTests(unittest.TestCase):
         with mock.patch('rehab_records.mvp.tk.PhotoImage',return_value=image):
             app.poll_precheck()
         self.assertEqual(app.auto_status[0].get(),'影像相符')
-        self.assertEqual(app.auto_status[1].get(),'無法確認')
         self.assertEqual(app.checks[0].get(),'未核對')
         app.viewer.open_live.assert_not_called()
         app.root.after_idle.assert_not_called()

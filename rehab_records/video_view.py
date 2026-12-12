@@ -8,7 +8,9 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from .elbow import ElbowSettings
+from .gui import SIDE_NAMES, format_trunk_angle
 from .knee import KneeSettings
+from .trunk import TrunkSettings
 from .video import AnalysisCancelled, analyse_video, save_evidence
 
 
@@ -17,16 +19,20 @@ VIDEO_SIDES = {"本人左側": "left", "本人右側": "right"}
 
 class VideoDialog(tk.Toplevel):
     def __init__(self, parent, on_result, *, exercise="knee_extension"):
-        if exercise not in ("knee_extension", "elbow_flexion_extension"):
+        descriptions = {
+            "knee_extension": ("伸膝", "膝角", "髖、膝、踝", KneeSettings),
+            "elbow_flexion_extension": ("屈伸肘", "肘角", "肩、肘、腕", ElbowSettings),
+            "trunk_side_bend": ("軀幹側彎", "側彎角", "雙肩、雙髖", TrunkSettings),
+        }
+        if exercise not in descriptions:
             raise ValueError("此動作尚未支援影片分析")
         super().__init__(parent)
         self.exercise = exercise
         self.is_elbow = exercise == "elbow_flexion_extension"
-        self.exercise_label = "屈伸肘" if self.is_elbow else "伸膝"
-        self.angle_label = "肘角" if self.is_elbow else "膝角"
-        self.settings_type = ElbowSettings if self.is_elbow else KneeSettings
+        self.is_trunk = exercise == "trunk_side_bend"
+        self.exercise_label, self.angle_label, joints, self.settings_type = descriptions[exercise]
         self.title(f"{self.exercise_label}影片分析｜試驗版")
-        self.geometry("820x740")
+        self.geometry("820x700" if self.is_trunk else "820x740")
         self.minsize(740, 650)
         self.on_result = on_result
         self.running = False
@@ -40,9 +46,9 @@ class VideoDialog(tk.Toplevel):
         self.review_windows = []
         body = ttk.Frame(self, padding=12)
         body.pack(fill="both", expand=True)
-        joints = "肩、肘、腕" if self.is_elbow else "髖、膝、踝"
+        camera = "正面拍攝" if self.is_trunk else "活動側側拍"
         ttk.Label(body, text=f"{self.exercise_label}影片分析", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
-        ttk.Label(body, text=f"單人、活動側側拍，{joints}全程入鏡。參數為試驗值，須人工核對。",
+        ttk.Label(body, text=f"單人、{camera}，{joints}全程入鏡。參數為試驗值，須人工核對。",
                   wraplength=760).pack(anchor="w", pady=(3,8))
         row = ttk.Frame(body)
         row.pack(fill="x")
@@ -56,17 +62,29 @@ class VideoDialog(tk.Toplevel):
         self.values = {}
         self.inputs = [path_entry]
         defaults = self.settings_type()
-        entries = [
-            ("subject", "個案代碼", "test-person-001"),
-            ("side", "本人活動側（必選）" if self.is_elbow else "本人側別", "" if self.is_elbow else "本人右側"),
-            ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）", f"{defaults.start_angle:g}"),
-            ("target_angle", "彎肘目標角上限（度）" if self.is_elbow else "伸直目標角（度）", f"{defaults.target_angle:g}"),
+        entries = [("subject", "個案代碼", "test-person-001")]
+        if self.is_trunk:
+            angle_fields = (
+                ("center_angle", "回正角度上限（度）"),
+                ("left_target_angle", "本人左側目標（度）"),
+                ("right_target_angle", "本人右側目標（度）"),
+            )
+        else:
+            entries.append(("side", "本人活動側（必選）" if self.is_elbow else "本人側別",
+                            "" if self.is_elbow else "本人右側"))
+            angle_fields = (
+                ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）"),
+                ("target_angle", "彎肘目標角上限（度）" if self.is_elbow else "伸直目標角（度）"),
+            )
+        entries.extend((key, label, f"{getattr(defaults, key):g}") for key, label in angle_fields)
+        self.float_fields = tuple(key for key, _ in angle_fields) + ("excursion", "visibility")
+        entries.extend([
             ("excursion", "啟動幅度（度）", f"{defaults.excursion:g}"),
             ("visibility", "可見度下限", f"{defaults.visibility:g}"),
             ("settle_ms", "階段穩定時間（毫秒）", str(defaults.settle_ms)),
             ("started_at", "紀錄時間（預設分析時間）", datetime.now().astimezone().isoformat(timespec="seconds")),
-        ]
-        if self.is_elbow:
+        ])
+        if self.is_elbow or self.is_trunk:
             entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms)))
         for index, (key,label,default) in enumerate(entries):
             r,c=divmod(index,4)
@@ -78,19 +96,34 @@ class VideoDialog(tk.Toplevel):
             self.values[key]=variable
             self.inputs.append(widget)
         self.confirmed=tk.BooleanVar(value=False)
-        self.confirm_button=ttk.Checkbutton(body,text=f"已確認影片為單人坐姿{self.exercise_label}側拍，並選好本人活動側",variable=self.confirmed)
+        confirm_text = f"已確認影片為單人坐姿{self.exercise_label}側拍，並選好本人活動側"
+        if self.is_trunk:
+            self.mirrored = tk.BooleanVar(value=defaults.mirrored)
+            mirror_button = ttk.Checkbutton(body, text="輸入影片已左右鏡像", variable=self.mirrored)
+            mirror_button.pack(anchor="w")
+            self.inputs.append(mirror_button)
+            self.path.trace_add("write", lambda *_: self.mirrored.set(False))
+            self.mirrored.trace_add("write", lambda *_: self.confirmed.set(False))
+            confirm_text = "已確認影片為單人坐姿正面拍攝，雙肩與雙髖全程可見"
+        self.confirm_button=ttk.Checkbutton(body,text=confirm_text,variable=self.confirmed)
         self.confirm_button.pack(anchor="w")
         if self.is_elbow:
             self.path.trace_add("write", self.clear_side)
             self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
-        self.preview=ttk.Label(body,text=f"分析時顯示影片與{joints.replace('、', '－')}連線",anchor="center")
+        overlay = "肩部與髖部中點連線" if self.is_trunk else f"{joints.replace('、', '－')}連線"
+        self.preview=ttk.Label(body,text=f"分析時顯示影片與{overlay}",anchor="center")
         self.preview.pack(fill="both",expand=True,pady=8)
         self.progress=ttk.Progressbar(body,mode="determinate")
         self.progress.pack(fill="x")
-        self.message=tk.StringVar(value="選擇本機影片與本人活動側，勾選確認後開始分析。")
+        initial_message = ("選擇本機影片，確認取景與鏡像設定後開始分析，本人左右側一併記錄。"
+                           if self.is_trunk else "選擇本機影片與本人活動側，勾選確認後開始分析。")
+        self.message=tk.StringVar(value=initial_message)
         ttk.Label(body,textvariable=self.message,wraplength=780).pack(anchor="w",pady=6)
         actions=ttk.Frame(body)
-        actions.pack(fill="x")
+        if self.is_trunk:
+            actions.pack(fill="x", before=self.preview, pady=(8, 0))
+        else:
+            actions.pack(fill="x")
         self.start_button=ttk.Button(actions,text="開始分析",command=self.start)
         self.start_button.pack(side="left")
         self.cancel_button=ttk.Button(actions,text="取消分析",command=self.cancel,state="disabled")
@@ -116,16 +149,18 @@ class VideoDialog(tk.Toplevel):
         if self.running or self.saving:
             return
         try:
-            side = VIDEO_SIDES.get(self.values["side"].get())
+            side = "both" if self.is_trunk else VIDEO_SIDES.get(self.values["side"].get())
             if side is None:
                 raise ValueError("請先選擇影片中活動的本人左側或右側")
             if not self.confirmed.get():
-                raise ValueError("請先核對側拍坐姿與本人活動側，勾選確認")
-            parameters = {key: float(self.values[key].get())
-                          for key in ("start_angle", "target_angle", "excursion", "visibility")}
+                raise ValueError("請核對正面取景及雙肩、雙髖，勾選確認" if self.is_trunk
+                                 else "請先核對側拍坐姿與本人活動側，勾選確認")
+            parameters = {key: float(self.values[key].get()) for key in self.float_fields}
             parameters["settle_ms"] = int(self.values["settle_ms"].get())
-            if self.is_elbow:
+            if self.is_elbow or self.is_trunk:
                 parameters["hold_ms"] = int(self.values["hold_ms"].get())
+            if self.is_trunk:
+                parameters["mirrored"] = self.mirrored.get()
             settings = self.settings_type(**parameters)
             settings.validate()
             path=self.path.get()
@@ -188,6 +223,8 @@ class VideoDialog(tk.Toplevel):
             self.preview.configure(image=self.photo,text="")
             self.progress.configure(value=100*item['frame']/item['total'] if item['total'] else 0)
             angle="未知" if item['angle'] is None else f"{item['angle']:.1f}°"
+            if self.exercise == "trunk_side_bend":
+                angle = format_trunk_angle(item['angle'])
             self.message.set(f"{item['time_ms']/1000:.1f} 秒 ｜ {self.angle_label} {angle} ｜ {item['phase']}" if not self.cancel_event.is_set() else "正在取消…")
         try:
             result,error=self.completed.get_nowait()
@@ -214,8 +251,15 @@ class VideoDialog(tk.Toplevel):
                 self.evidence_button.configure(state="normal")
                 self.review_button.configure(state="normal")
                 summary=result.record['summaries']
-                self.message.set("分析完成，已加入主畫面。" +
-                                 (f"完整 {summary[0]['confirmed_complete']}、部分 {summary[0]['partial']}、缺漏 {summary[0]['gap_segments']}；請人工比對。" if summary else "全程未偵測到人物，未產生正常零次小結。"))
+                if summary:
+                    bilateral = result.record.get("exercise") == "trunk_side_bend"
+                    details = []
+                    for item in summary:
+                        side_label = f"{SIDE_NAMES[item['side']]} " if bilateral else ""
+                        details.append(f"{side_label}完整 {item['confirmed_complete']}、部分 {item['partial']}、缺漏 {item['gap_segments']}")
+                    self.message.set("分析完成，已加入主畫面。" + " ｜ ".join(details) + "。請人工比對。")
+                else:
+                    self.message.set("分析完成，已加入主畫面。全程未偵測到人物，未產生正常零次小結。")
         self.poll_id=self.after(60,self.poll)
 
     def save_evidence(self):

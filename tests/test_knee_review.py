@@ -64,6 +64,23 @@ class ReviewDataTests(unittest.TestCase):
             ReviewWindow.render(view, 3, b"preview")
         self.assertIn("肘角 未知（關鍵點缺漏）", view.position.set.call_args.args[0])
 
+    def test_trunk_review_accepts_signed_angles_and_tracks_each_side(self):
+        record = load_records(EXAMPLES / "t7-side-specific.json")[0]
+        trace = [dict(time_ms=time_ms, angle_deg=angle, phase="合成測試")
+                 for time_ms, angle in [(0, 0), (3000, None), (8000, -25), (10000, 0)]]
+        analysis = VideoAnalysis(record, dict(video_sha256="a"*64, decoded_frames=len(trace)), trace)
+        validate_analysis(analysis)
+        view = mock.Mock(analysis=analysis, playing=False)
+        view.kind_name.side_effect = ReviewWindow.kind_name
+        with mock.patch("rehab_records.review.tk.PhotoImage"):
+            ReviewWindow.render(view, 2, b"preview")
+        message = view.position.set.call_args.args[0]
+        self.assertIn("側彎角 本人右側 25.0°", message)
+        self.assertIn("目前區段：本人右側 完整", message)
+        self.assertIn("本人左側 完整 0、部分 0、缺漏 1", message)
+        self.assertEqual(counts_at_time(record, 10000, side="right")["complete"], 1)
+        self.assertEqual(counts_at_time(record, 10000, side="left")["complete"], 0)
+
 
 class ReviewVideoTests(unittest.TestCase):
     def setUp(self):
