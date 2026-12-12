@@ -92,6 +92,20 @@ class RecordViewerTests(unittest.TestCase):
                              self.root.winfo_rooty() + self.root.winfo_height())
         self.assertGreater(self.viewer.detail.winfo_height(), 30)
 
+    def test_compact_1024x768_screen_keeps_details_visible(self):
+        compact = tk.Tk()
+        try:
+            with mock.patch.object(compact, "winfo_screenwidth", return_value=1024), \
+                 mock.patch.object(compact, "winfo_screenheight", return_value=768):
+                viewer = RecordViewer(compact)
+            compact.update()
+            self.assertGreater(viewer.detail.winfo_height(), 30)
+            self.assertLessEqual(viewer.feedback_label.winfo_rooty() + viewer.feedback_label.winfo_height(),
+                                 compact.winfo_rooty() + compact.winfo_height())
+        finally:
+            if compact.winfo_exists():
+                viewer.close()
+
     @unittest.skipUnless(os.name == "nt", "Windows launcher")
     def test_launcher_runs_from_another_directory(self):
         launcher = Path(__file__).resolve().parents[1] / "start_records.cmd"

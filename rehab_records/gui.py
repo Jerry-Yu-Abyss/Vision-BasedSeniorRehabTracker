@@ -31,7 +31,7 @@ def display_count(value):
 
 class RecordViewer(ttk.Frame):
     def __init__(self, root, parent=None):
-        super().__init__(parent if parent is not None else root, padding=14)
+        super().__init__(parent if parent is not None else root, padding=10)
         self.root = root
         self.records = []
         self.visible = []
@@ -45,13 +45,13 @@ class RecordViewer(ttk.Frame):
         style = ttk.Style(root)
         style.theme_use("clam")
         style.configure(".", font=("Microsoft JhengHei UI", 10), background="#f5f7fb")
-        style.configure("Title.TLabel", font=("Microsoft JhengHei UI", 22, "bold"), foreground="#19364b")
-        style.configure("Metric.TLabel", font=("Microsoft JhengHei UI", 22, "bold"), foreground="#116d78")
-        style.configure("Treeview", rowheight=28, background="white", fieldbackground="white")
-        style.configure("Treeview.Heading", padding=8, font=("Microsoft JhengHei UI", 10, "bold"))
+        style.configure("Title.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#19364b")
+        style.configure("Metric.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#116d78")
+        style.configure("Treeview", rowheight=24, background="white", fieldbackground="white")
+        style.configure("Treeview.Heading", padding=4, font=("Microsoft JhengHei UI", 10, "bold"))
         style.map("Treeview", background=[("selected", "#d8edef")], foreground=[("selected", "#19364b")])
         ttk.Label(self, text="復健動作紀錄", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(3, 8))
+        ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
         self.demo = tk.StringVar(value=next(iter(DEMOS)))
@@ -71,9 +71,9 @@ class RecordViewer(ttk.Frame):
         self.export_button = ttk.Button(toolbar, text="匯出目前清單…", command=self.save_file, state="disabled")
         self.export_button.pack(side="right")
         self.source = tk.StringVar(value="尚未載入資料")
-        ttk.Label(self, textvariable=self.source, wraplength=1040, foreground="#946018").pack(anchor="w", pady=(10, 12))
+        ttk.Label(self, textvariable=self.source, wraplength=1040, foreground="#946018").pack(anchor="w", pady=(6, 6))
 
-        filters = ttk.LabelFrame(self, text="查詢條件", padding=10)
+        filters = ttk.LabelFrame(self, text="查詢條件", padding=6)
         filters.pack(fill="x")
         self.filters = {}
         self.boxes = {}
@@ -89,11 +89,11 @@ class RecordViewer(ttk.Frame):
         ttk.Button(filters, text="清除條件", command=self.reset_filters).grid(row=1, column=4)
 
         self.match_label = tk.StringVar(value="尚無紀錄，請載入範例或 JSON。")
-        ttk.Label(self, textvariable=self.match_label).pack(anchor="w", pady=(12, 6))
+        ttk.Label(self, textvariable=self.match_label).pack(anchor="w", pady=(6, 4))
         table_frame = ttk.Frame(self)
         table_frame.pack(fill="x")
         columns = ("date", "exercise", "side", "status", "complete", "gap")
-        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=3 if parent is not None else 4, selectmode="browse")
+        self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=3, selectmode="browse")
         for key, title, width in zip(columns, ("日期／時間", "動作", "本人側別", "狀態", "可確認完整", "缺漏段"),
                                      (190, 230, 170, 110, 110, 90)):
             self.table.heading(key, text=title)
@@ -105,20 +105,20 @@ class RecordViewer(ttk.Frame):
         self.table.bind("<<TreeviewSelect>>", self.show_selection)
 
         self.selected_title = tk.StringVar(value="選擇一筆紀錄查看結果")
-        ttk.Label(self, textvariable=self.selected_title, font=("Microsoft JhengHei UI", 12, "bold")).pack(anchor="w", pady=(14, 6))
+        ttk.Label(self, textvariable=self.selected_title, font=("Microsoft JhengHei UI", 11, "bold")).pack(anchor="w", pady=(8, 4))
         cards = ttk.Frame(self)
         cards.pack(fill="x")
         self.metrics = {}
         for column, (key, title) in enumerate((("confirmed_complete", "可確認完整（次）"), ("partial", "部分完成（次）"),
                                                ("gap_segments", "缺漏（段）"), ("actual_complete_total", "實際完整總數（次）"))):
             cards.columnconfigure(column, weight=1)
-            card = ttk.LabelFrame(cards, text=title, padding=10)
+            card = ttk.LabelFrame(cards, text=title, padding=6)
             card.grid(row=0, column=column, sticky="nsew", padx=(0, 8))
             self.metrics[key] = tk.StringVar(value="—")
             ttk.Label(card, textvariable=self.metrics[key], style="Metric.TLabel").pack(anchor="w")
         self.notice = tk.StringVar(value="")
-        ttk.Label(self, textvariable=self.notice, foreground="#9a5017", wraplength=1040).pack(anchor="w", pady=8)
-        detail_frame = ttk.LabelFrame(self, text="事件與來源", padding=8)
+        ttk.Label(self, textvariable=self.notice, foreground="#9a5017", wraplength=1040).pack(anchor="w", pady=4)
+        detail_frame = ttk.LabelFrame(self, text="事件與來源", padding=6)
         detail_frame.pack(fill="both", expand=True)
         self.detail = tk.Text(detail_frame, height=3, wrap="word", font=("Microsoft JhengHei UI", 10),
                               background="white", relief="flat", state="disabled")
@@ -128,7 +128,7 @@ class RecordViewer(ttk.Frame):
         self.detail.configure(yscrollcommand=detail_scroll.set)
         self.feedback = tk.StringVar(value="就緒。可載入紀錄，或選擇伸膝影片進行試驗分析。")
         self.feedback_label = ttk.Label(self, textvariable=self.feedback, wraplength=1040)
-        self.feedback_label.pack(anchor="w", pady=(10, 0))
+        self.feedback_label.pack(anchor="w", pady=(6, 0))
         self.feedback_label.pack_configure(side="bottom", fill="x", before=detail_frame)
         if parent is not None:
             self.configure(padding=10)
