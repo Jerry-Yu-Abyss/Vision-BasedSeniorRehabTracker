@@ -142,6 +142,8 @@ class AngleCycleCounter:
         self.miss_reason = "keypoints_missing"
         self.last_ms = -1
         self.finished = False
+        self._min_angle = None
+        self._max_angle = None
 
     def _event(self, kind, start, end, reason=None):
         if end > start:
@@ -186,6 +188,10 @@ class AngleCycleCounter:
                 self.band = None
                 if self.attempt is None:
                     self.activation_since = None
+        if self._min_angle is None or angle < self._min_angle:
+            self._min_angle = float(angle)
+        if self._max_angle is None or angle > self._max_angle:
+            self._max_angle = float(angle)
         motion_angle = self.direction * angle
         band = "start" if motion_angle <= self.start_angle else "target" if motion_angle >= self.target_angle else "moving"
         if band != self.band:
@@ -234,8 +240,12 @@ class AngleCycleCounter:
         complete = sum(e["kind"] == "complete" for e in self.events)
         partial = sum(e["kind"] == "partial" for e in self.events)
         gaps = sum(e["kind"] == "gap" for e in self.events)
+        min_angle = round(self._min_angle, 1) if self._min_angle is not None else None
+        max_angle = round(self._max_angle, 1) if self._max_angle is not None else None
+        rom = round(max_angle - min_angle, 1) if min_angle is not None else None
         return dict(side=self.side, confirmed_complete=complete, partial=partial,
-                    gap_segments=gaps, actual_complete_total=None if gaps else complete)
+                    gap_segments=gaps, actual_complete_total=None if gaps else complete,
+                    min_angle_deg=min_angle, max_angle_deg=max_angle, rom_deg=rom)
 
 
 class KneeCounter(AngleCycleCounter):

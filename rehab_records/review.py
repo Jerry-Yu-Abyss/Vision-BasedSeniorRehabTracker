@@ -11,8 +11,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import validate_record
-from .gui import EXERCISE_NAMES, REASON_NAMES
-from .video import VideoAnalysis, file_sha256
+from .gui import EXERCISE_NAMES, REASON_NAMES, SIDE_NAMES, format_trunk_angle, release_tk_vars
+from .video import VideoAnalysis, draw_trace_overlay, file_sha256
 
 
 def validate_analysis(analysis):
@@ -22,6 +22,7 @@ def validate_analysis(analysis):
         raise ValueError("分析證據缺少有效影片 SHA-256")
     if not isinstance(trace, list) or not trace or type(metadata.get('decoded_frames')) is not int or metadata['decoded_frames'] != len(trace):
         raise ValueError("逐格資料必須非空，且筆數須等於解碼影格數")
+    lower, upper = (-90, 90) if analysis.record["exercise"] == "trunk_side_bend" else (0, 180)
     previous=-1
     for index,item in enumerate(trace):
         if not isinstance(item,dict):
@@ -32,10 +33,20 @@ def validate_analysis(analysis):
         angle=item.get('angle_deg')
         if type(timestamp) is not int or not previous < timestamp < analysis.record['duration_ms']:
             raise ValueError(f"trace[{index}] 時間須遞增且位於片長內")
-        if angle is not None and (type(angle) not in (int,float) or not math.isfinite(angle) or not 0 <= angle <= 180):
+        if angle is not None and (type(angle) not in (int,float) or not math.isfinite(angle) or not lower <= angle <= upper):
             raise ValueError(f"trace[{index}] 角度無效")
         if not isinstance(item.get('phase'),str):
             raise ValueError(f"trace[{index}] 缺少階段文字")
+        pts = item.get('points')
+        if pts is not None:
+            if not isinstance(pts, list) or not (1 <= len(pts) <= 6):
+                raise ValueError(f"trace[{index}] points 格式無效")
+            for entry in pts:
+                if entry is not None and (
+                    not isinstance(entry, (list, tuple)) or len(entry) != 2
+                    or not all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 1 for v in entry)
+                ):
+                    raise ValueError(f"trace[{index}] points 座標無效")
         previous=timestamp
 
 
@@ -56,8 +67,10 @@ def frame_at_time(trace, time_ms):
     return min(index,len(trace)-1)
 
 
-def counts_at_time(record,time_ms):
-    return {kind:sum(e['kind']==kind and e['end_ms'] <= time_ms for e in record['events'])
+def counts_at_time(record,time_ms, *, side=None):
+    events = [event for event in record['events']
+              if event['end_ms'] <= time_ms and (side is None or event['side'] in (side, "unknown"))]
+    return {kind:sum(event['kind']==kind for event in events)
             for kind in ('complete','partial','gap')}
 
 
@@ -80,10 +93,10 @@ class ReviewDecoder:
             except queue.Full:
                 pass
 
-    def request(self,sequence,index):
+    def request(self,sequence,index,show_overlay=True):
         try:self.requests.get_nowait()
         except queue.Empty:pass
-        try:self.requests.put_nowait((sequence,index))
+        try:self.requests.put_nowait((sequence,index,bool(show_overlay)))
         except queue.Full:pass
 
     def run(self):
@@ -98,8 +111,9 @@ class ReviewDecoder:
             if not capture.isOpened():raise ValueError("無法開啟原影片")
             self.emit(('ready',None))
             next_index=-1
+            exercise = self.analysis.record['exercise']
             while not self.stop.is_set():
-                try:sequence,index=self.requests.get(timeout=.1)
+                try:sequence,index,show_overlay=self.requests.get(timeout=.1)
                 except queue.Empty:continue
                 if not 0 <= index < len(self.analysis.trace):raise ValueError("回看影格超出範圍")
                 if next_index!=index:
@@ -114,6 +128,8 @@ class ReviewDecoder:
                 h,w=frame.shape[:2]
                 scale=min(720/w,240/h,1)
                 frame=cv2.resize(frame,(max(1,round(w*scale)),max(1,round(h*scale))))
+                if show_overlay:
+                    draw_trace_overlay(cv2, frame, self.analysis.trace[index], exercise)
                 png=cv2.imencode('.png',frame)[1].tobytes()
                 self.emit(('frame',(sequence,index,png)))
         except Exception as error:
@@ -156,6 +172,10 @@ class ReviewWindow(tk.Toplevel):
         self.speed=tk.StringVar(value='1')
         ttk.Label(controls,text=' 目標速度 ').pack(side='left')
         ttk.Combobox(controls,textvariable=self.speed,values=['0.5','1','2'],state='readonly',width=5).pack(side='left')
+        self.show_overlay=tk.BooleanVar(value=True)
+        self.overlay_button=ttk.Checkbutton(controls,text='顯示姿態標註',variable=self.show_overlay,
+                                            command=lambda:self.request(self.index))
+        self.overlay_button.pack(side='left',padx=(10,0))
         self.clock=tk.StringVar(value='—')
         ttk.Label(controls,textvariable=self.clock).pack(side='right')
         self.scale=ttk.Scale(body,from_=0,to=1,command=self.seek_slider,state='disabled')
@@ -166,7 +186,8 @@ class ReviewWindow(tk.Toplevel):
         self.chart.pack(fill='x')
         self.chart.bind('<Configure>',lambda event:self.draw_chart())
         self.chart.bind('<Button-1>',self.seek_chart)
-        ttk.Label(body,text='角度曲線為抽樣顯示；橘色＝部分、紅色＝缺漏、綠色＝完整區段。點圖或事件可定位。').pack(anchor='w',pady=3)
+        self.chart_note = tk.StringVar(value="角度曲線為抽樣顯示。橘色為部分、紅色為缺漏、綠色為完整。點圖或事件可定位。")
+        ttk.Label(body,textvariable=self.chart_note,wraplength=760).pack(anchor='w',pady=3)
         columns=('kind','start','end')
         self.events=ttk.Treeview(body,columns=columns,show='headings',height=3,selectmode='browse')
         for key,label in zip(columns,('事件（結束時才結算）','起始秒','結束秒')):
@@ -199,8 +220,14 @@ class ReviewWindow(tk.Toplevel):
                 self.analysis=analysis
                 self.scale.configure(to=len(analysis.trace)-1)
                 self.decoder=ReviewDecoder(analysis,path)
+                trunk = analysis.record['exercise'] == 'trunk_side_bend'
+                if trunk:
+                    self.chart_note.set(self.chart_note.get() + " 正值為本人左側，負值為本人右側。")
                 for i,e in enumerate(analysis.record['events']):
-                    self.events.insert('', 'end',iid=str(i),values=(self.kind_name(e['kind']),e['start_ms']/1000,e['end_ms']/1000))
+                    title = self.kind_name(e['kind'])
+                    if trunk:
+                        title = f"{SIDE_NAMES[e['side']]} {title}"
+                    self.events.insert('', 'end',iid=str(i),values=(title,e['start_ms']/1000,e['end_ms']/1000))
                 self.draw_chart()
         if self.decoder is not None:
             try:kind,value=self.decoder.results.get_nowait()
@@ -231,7 +258,7 @@ class ReviewWindow(tk.Toplevel):
     def request(self,index):
         if not self.ready:return
         self.sequence+=1
-        self.decoder.request(self.sequence,max(0,min(int(index),len(self.analysis.trace)-1)))
+        self.decoder.request(self.sequence,max(0,min(int(index),len(self.analysis.trace)-1)),self.show_overlay.get())
 
     def render(self,index,png):
         self.index=index
@@ -243,15 +270,30 @@ class ReviewWindow(tk.Toplevel):
         item=self.analysis.trace[index]
         time_ms=item['time_ms']
         self.clock.set(f"{time_ms/1000:.3f} 秒 ｜ 第 {index+1}/{len(self.analysis.trace)} 格")
+        record = self.analysis.record
+        exercise = record['exercise']
+        trunk = exercise == "trunk_side_bend"
         angle='未知' if item['angle_deg'] is None else f"{item['angle_deg']:.1f}°"
-        angle_label = {"knee_extension": "膝角", "elbow_flexion_extension": "肘角"}.get(
-            self.analysis.record['exercise'], "角度")
+        angle_label = {"knee_extension": "膝角", "elbow_flexion_extension": "肘角", "trunk_side_bend": "側彎角"}[exercise]
+        if trunk:
+            angle = format_trunk_angle(item['angle_deg'])
         reason = item.get('reason')
         if item['angle_deg'] is None and isinstance(reason, str) and reason in REASON_NAMES:
             angle += f"（{REASON_NAMES[reason]}）"
-        counts=counts_at_time(self.analysis.record,time_ms)
-        active=next((self.kind_name(e['kind']) for e in self.analysis.record['events'] if e['start_ms']<=time_ms<e['end_ms']),'無事件')
-        self.position.set(f"{angle_label} {angle} ｜ {item['phase']} ｜ 目前區段：{active}\n截至此時已結算：完整 {counts['complete']}、部分 {counts['partial']}、缺漏 {counts['gap']}（影片最後一格之後結束的事件，須以總結果為準）")
+        active = "無事件"
+        for event in record['events']:
+            if event['start_ms'] <= time_ms < event['end_ms']:
+                active = self.kind_name(event['kind'])
+                if trunk:
+                    active = f"{SIDE_NAMES[event['side']]} {active}"
+                break
+        labels = []
+        for side in record['sides'] if trunk else (None,):
+            counts = counts_at_time(record, time_ms, side=side)
+            side_label = f"{SIDE_NAMES[side]} " if side is not None else ""
+            labels.append(f"{side_label}完整 {counts['complete']}、部分 {counts['partial']}、缺漏 {counts['gap']}")
+        self.position.set(f"{angle_label} {angle} ｜ {item['phase']} ｜ 目前區段：{active}\n"
+                          f"截至此時已結算：{' ｜ '.join(labels)}（影片最後一格之後結束的事件，須以總結果為準）")
         self.draw_chart()
         if self.playing:
             if index+1==len(self.analysis.trace):self.pause()
@@ -302,15 +344,24 @@ class ReviewWindow(tk.Toplevel):
         canvas.delete('all')
         width=max(50,canvas.winfo_width())
         duration=self.analysis.record['duration_ms']
+        trace=self.analysis.trace
+        trunk = self.analysis.record['exercise'] == 'trunk_side_bend'
+        if trunk:
+            peak = max((abs(item['angle_deg']) for item in trace if item['angle_deg'] is not None), default=0)
+            limit = max(30, math.ceil(peak / 15) * 15)
+            ticks = (-limit, 0, limit)
+        else:
+            ticks = (0, 90, 180)
+        lower, upper = ticks[0], ticks[-1]
         x=lambda time_ms:35+(width-45)*time_ms/max(1,duration)
-        y=lambda angle:100-90*angle/180
+        y=lambda angle:100-90*(angle-lower)/(upper-lower)
         for e in self.analysis.record['events']:
             color={'complete':'#dcefe4','partial':'#ffe8c6','gap':'#ffdcdc'}[e['kind']]
             canvas.create_rectangle(x(e['start_ms']),8,x(e['end_ms']),101,fill=color,outline='')
-        for angle in (0,90,180):
-            canvas.create_text(19,y(angle),text=str(angle),fill='#687786')
+        for angle in ticks:
+            label = f"{angle:+d}" if trunk and angle else str(angle)
+            canvas.create_text(19,y(angle),text=label,fill='#687786')
             canvas.create_line(35,y(angle),width-10,y(angle),fill='#e0e5e9')
-        trace=self.analysis.trace
         stride=max(1,len(trace)//700)
         points=[]
         for i,item in enumerate(trace):
@@ -327,3 +378,4 @@ class ReviewWindow(tk.Toplevel):
         if self.decoder is not None:self.decoder.stop.set()
         self.after_cancel(self.poll_id)
         self.destroy()
+        release_tk_vars(self)

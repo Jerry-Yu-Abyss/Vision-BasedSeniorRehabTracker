@@ -5,24 +5,72 @@ import queue
 import threading
 from tkinter import ttk
 
-from .knee import KneeSettings
-from .live import BACKENDS, CameraSession, validate_camera_input
 from .camo_launcher import launch_camo
+from .elbow import ElbowSettings
+from .gui import SIDE_NAMES, format_trunk_angle, release_tk_vars
+from .knee import KneeSettings
+from .live import BACKENDS, CameraSession, LIVE_EXERCISES, validate_camera_input
+from .trunk import TrunkSettings
 
+LIVE_SIDES = {"本人左側": "left", "本人右側": "right"}
 REASONS = {"no_detection": "未偵測到人物", "keypoints_missing": "髖／膝／踝不完整或不可見",
            "unreadable_view": "畫面有多人，或腿部姿勢不適用坐姿伸膝判讀"}
+EXERCISE_REASONS = {
+    "knee_extension": REASONS,
+    "elbow_flexion_extension": {
+        "no_detection": "未偵測到人物",
+        "keypoints_missing": "肩／肘／腕不完整或不可見",
+        "unreadable_view": "畫面有多人，無法判讀單人屈伸肘",
+    },
+    "trunk_side_bend": {
+        "no_detection": "未偵測到人物",
+        "keypoints_missing": "雙肩或雙髖不完整或不可見",
+        "unreadable_view": "畫面有多人或已轉離正面，無法判讀側彎",
+    },
+}
 
 
 class LiveDialog(tk.Toplevel):
-    def __init__(self, parent, on_result, can_start=lambda: True):
+    def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension", save_video_dir=None):
+        if exercise not in LIVE_EXERCISES:
+            raise ValueError("此動作尚未支援即時鏡頭分析")
+        descriptions = {
+            "knee_extension": (
+                "伸膝", "膝角", KneeSettings,
+                "先在 Camo Studio 確認手機畫面，再以單人、活動側側拍（鏡頭約髖部高度），讓頭頂至雙腳與同側髖／膝／踝完整入鏡。",
+                "已確認單人坐姿伸膝側拍，並核對本人活動側",
+                "可見關鍵點可判讀，請人工核對側拍與動作",
+            ),
+            "elbow_flexion_extension": (
+                "屈伸肘", "肘角", ElbowSettings,
+                "先在 Camo Studio 確認手機畫面，再以單人、活動側側拍，讓同側肩／肘／腕全程完整入鏡。",
+                "已確認單人坐姿屈伸肘側拍，並核對本人活動側",
+                "可見關鍵點可判讀，請人工核對側拍與動作",
+            ),
+            "trunk_side_bend": (
+                "軀幹側彎", "側彎角", TrunkSettings,
+                "先在 Camo Studio 確認手機畫面，再以單人、坐姿正面拍攝，讓雙肩與雙髖全程完整入鏡並核對鏡像設定。",
+                "已確認單人坐姿正面拍攝，雙肩與雙髖全程可見",
+                "雙肩與雙髖可判讀，請人工核對正面取景與鏡像",
+            ),
+        }
         super().__init__(parent)
-        self.title("Camo 即時伸膝｜試驗版")
+        self.exercise = exercise
+        self.is_elbow = exercise == "elbow_flexion_extension"
+        self.is_trunk = exercise == "trunk_side_bend"
+        (self.exercise_label, self.angle_label, self.settings_type,
+         guide_text, confirm_text, self.ok_hint) = descriptions[exercise]
+        self.reasons = EXERCISE_REASONS[exercise]
+        self.title(f"Camo 即時{self.exercise_label}｜試驗版")
         self.geometry("900x760")
         self.minsize(820, 680)
         self.on_result = on_result
         self.can_start = can_start
+        self.save_video_dir = save_video_dir
         self.running = False
         self.session = None
+        self.analysis = None
+        self.review_windows = []
         self.focus_region = None
         self.closing = False
         self.photo = None
@@ -30,41 +78,93 @@ class LiveDialog(tk.Toplevel):
         self.launch_results = queue.Queue()
         body = ttk.Frame(self, padding=12)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="Camo 即時姿態與伸膝", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
+        ttk.Label(body, text=f"Camo 即時姿態與{self.exercise_label}", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
         connection = ttk.Frame(body)
         connection.pack(fill='x', pady=(5, 0))
         self.camo_button = ttk.Button(connection, text='開啟 Camo Studio', command=self.open_camo)
         self.camo_button.pack(side='left')
         ttk.Label(connection, text='① 開啟 Camo → ② 手機連線並核對畫面 → ③ 開始即時分析').pack(side='left', padx=8)
-        ttk.Label(body, text="先在 Camo Studio 確認手機畫面，再以單人、活動側側拍（鏡頭約髖部高度），讓頭頂至雙腳與同側髖／膝／踝完整入鏡。",
-                  wraplength=850).pack(anchor="w", pady=5)
-        fields = ttk.Frame(body)
-        fields.pack(fill="x")
+        ttk.Label(body, text=guide_text, wraplength=850).pack(anchor="w", pady=5)
         self.values = {}
         self.inputs = []
-        entries = (("subject", "個案代碼", "test-person-001", None),
-                   ("side", "本人活動側", "本人右側", ["本人左側", "本人右側"]),
-                   ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
-                   ("backend", "擷取後端", BACKENDS[0], BACKENDS),
-                   ("start_angle", "起始角上限（度）", "100", None),
-                   ("target_angle", "伸直目標角（度）", "155", None),
-                   ("excursion", "啟動幅度（度）", "15", None),
-                   ("visibility", "可見度下限", "0.65", None))
-        for i, (key, label, default, choices) in enumerate(entries):
-            row, column = divmod(i, 4)
-            fields.columnconfigure(column, weight=1)
-            ttk.Label(fields, text=label).grid(row=row * 2, column=column, sticky="w", pady=(4, 0))
+        defaults = self.settings_type()
+
+        basic_fields = ttk.Frame(body)
+        basic_fields.pack(fill="x", pady=(2, 4))
+        basic_entries = [("subject", "個案代碼", "test-person-001", None)]
+        if not self.is_trunk:
+            basic_entries.append((
+                "side", "本人活動側（必選）" if self.is_elbow else "本人活動側",
+                "" if self.is_elbow else "本人右側", list(LIVE_SIDES),
+            ))
+        for column, (key, label, default, choices) in enumerate(basic_entries):
+            basic_fields.columnconfigure(column, weight=1)
+            ttk.Label(basic_fields, text=label).grid(row=0, column=column, sticky="w")
             variable = tk.StringVar(value=default)
-            widget = (ttk.Combobox(fields, textvariable=variable, values=choices, state="readonly", width=20)
-                      if choices else ttk.Entry(fields, textvariable=variable, width=20))
+            widget = (ttk.Combobox(basic_fields, textvariable=variable, values=choices, state="readonly", width=20)
+                      if choices else ttk.Entry(basic_fields, textvariable=variable, width=20))
+            widget.grid(row=1, column=column, sticky="ew", padx=(0, 8), pady=(2, 0))
+            self.values[key] = variable
+            self.inputs.append(widget)
+
+        self.advanced_visible = False
+        self.advanced_toggle = ttk.Button(body, text="▶ 進階設定（鏡頭與工程參數）", command=self.toggle_advanced)
+        self.advanced_toggle.pack(anchor="w", pady=(2, 4))
+        self.advanced_frame = ttk.LabelFrame(body, text="進階鏡頭與工程參數（預設值已套用，非必要可收合）", padding=8)
+        if self.is_trunk:
+            adv_entries = (
+                ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
+                ("backend", "擷取後端", BACKENDS[0], BACKENDS),
+                ("center_angle", "回正角度上限（度）", f"{defaults.center_angle:g}", None),
+                ("left_target_angle", "本人左側目標（度）", f"{defaults.left_target_angle:g}", None),
+                ("right_target_angle", "本人右側目標（度）", f"{defaults.right_target_angle:g}", None),
+                ("excursion", "啟動幅度（度）", f"{defaults.excursion:g}", None),
+                ("visibility", "可見度下限", f"{defaults.visibility:g}", None),
+                ("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms), None),
+            )
+            self.float_fields = ("center_angle", "left_target_angle", "right_target_angle", "excursion", "visibility")
+        else:
+            adv_entries = [
+                ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
+                ("backend", "擷取後端", BACKENDS[0], BACKENDS),
+                ("start_angle", "起始肘角下限（度）" if self.is_elbow else "起始角上限（度）",
+                 f"{defaults.start_angle:g}", None),
+                ("target_angle", "彎肘目標角上限（度）" if self.is_elbow else "伸直目標角（度）",
+                 f"{defaults.target_angle:g}", None),
+                ("excursion", "啟動幅度（度）", f"{defaults.excursion:g}", None),
+                ("visibility", "可見度下限", f"{defaults.visibility:g}", None),
+            ]
+            if self.is_elbow:
+                adv_entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms), None))
+            self.float_fields = ("start_angle", "target_angle", "excursion", "visibility")
+        for i, (key, label, default, choices) in enumerate(adv_entries):
+            row, column = divmod(i, 4)
+            self.advanced_frame.columnconfigure(column, weight=1)
+            ttk.Label(self.advanced_frame, text=label).grid(row=row * 2, column=column, sticky="w", pady=(3, 0))
+            variable = tk.StringVar(value=default)
+            widget = (ttk.Combobox(self.advanced_frame, textvariable=variable, values=choices, state="readonly", width=20)
+                      if choices else ttk.Entry(self.advanced_frame, textvariable=variable, width=20))
             widget.grid(row=row * 2 + 1, column=column, sticky="ew", padx=(0, 8))
             self.values[key] = variable
             self.inputs.append(widget)
+
         self.confirmed = tk.BooleanVar(value=False)
-        self.confirm_button = ttk.Checkbutton(body, text="已確認單人坐姿伸膝側拍，並核對本人活動側", variable=self.confirmed)
-        self.confirm_button.pack(anchor="w", pady=8)
-        ttk.Label(body, text="沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。",
-                  wraplength=850, foreground="#946018").pack(anchor="w")
+        if self.is_trunk:
+            self.mirrored = tk.BooleanVar(value=defaults.mirrored)
+            self.mirror_button = ttk.Checkbutton(body, text="輸入畫面已左右鏡像", variable=self.mirrored)
+            self.mirror_button.pack(anchor="w", pady=(4, 0))
+            self.inputs.append(self.mirror_button)
+            self.mirrored.trace_add("write", lambda *_: self.confirmed.set(False))
+        elif self.is_elbow:
+            self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
+        self.confirm_button = ttk.Checkbutton(body, text=confirm_text, variable=self.confirmed)
+        self.confirm_button.pack(anchor="w", pady=(4, 4))
+        policy_text = (
+            "沿用影片版試驗參數與計次規則；尚非臨床驗證。預設同步錄影至本機紀錄庫以便回看，取消或失敗時不保留影像。"
+            if self.save_video_dir is not None else
+            "沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。"
+        )
+        ttk.Label(body, text=policy_text, wraplength=850, foreground="#946018").pack(anchor="w")
         footer = ttk.Frame(body)
         footer.pack(side="bottom", fill="x", pady=(8, 0))
         self.metrics = tk.StringVar(value="角度 — ｜ 可確認完整 — ｜ 姿態辨識尚未開始")
@@ -79,10 +179,21 @@ class LiveDialog(tk.Toplevel):
         self.stop_button.pack(side="left", padx=8)
         self.cancel_button = ttk.Button(actions, text="取消本場次", command=self.cancel, state="disabled")
         self.cancel_button.pack(side="left")
+        self.review_button = ttk.Button(actions, text="同步回看", command=self.review, state="disabled")
+        self.review_button.pack(side="right")
         self.preview = ttk.Label(body, text="手機畫面與可見姿態骨架將顯示於此", anchor="center")
         self.preview.pack(fill="both", expand=True, pady=8)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
+
+    def toggle_advanced(self):
+        self.advanced_visible = not self.advanced_visible
+        if self.advanced_visible:
+            self.advanced_frame.pack(fill="x", pady=(0, 6), after=self.advanced_toggle)
+            self.advanced_toggle.configure(text="▼ 隱藏進階設定（鏡頭與工程參數）")
+        else:
+            self.advanced_frame.pack_forget()
+            self.advanced_toggle.configure(text="▶ 進階設定（鏡頭與工程參數）")
 
     def set_running(self, running):
         self.running = running
@@ -98,23 +209,35 @@ class LiveDialog(tk.Toplevel):
         try:
             if not self.can_start():
                 raise ValueError("紀錄正在讀寫，請完成後再開始")
+            side = "both" if self.is_trunk else LIVE_SIDES.get(self.values["side"].get())
+            if side is None:
+                raise ValueError("請先選擇活動的本人左側或右側")
             if not self.confirmed.get():
-                raise ValueError("請先勾選側拍與本人活動側確認")
+                raise ValueError("請先勾選正面拍攝與雙肩、雙髖確認" if self.is_trunk
+                                 else "請先勾選側拍與本人活動側確認")
             index = int(self.values['index'].get())
             backend = self.values['backend'].get()
-            side = "left" if self.values['side'].get() == "本人左側" else "right"
             subject = self.values['subject'].get().strip()
-            settings = KneeSettings(**{key: float(self.values[key].get()) for key in
-                ('start_angle', 'target_angle', 'excursion', 'visibility')})
-            validate_camera_input(index, backend, side, subject, settings)
-            options = dict(index=index, backend=backend, side=side, subject_id=subject, settings=settings)
-            if self.focus_region is not None:
+            params = {key: float(self.values[key].get()) for key in self.float_fields}
+            if self.is_elbow or self.is_trunk:
+                params['hold_ms'] = int(self.values['hold_ms'].get())
+            if self.is_trunk:
+                params['mirrored'] = self.mirrored.get()
+            settings = self.settings_type(**params)
+            validate_camera_input(index, backend, side, subject, settings, exercise=self.exercise)
+            options = dict(index=index, backend=backend, side=side, subject_id=subject,
+                           settings=settings, exercise=self.exercise)
+            if self.save_video_dir is not None:
+                options['save_video_dir'] = str(self.save_video_dir)
+            if self.focus_region is not None and self.exercise == "knee_extension":
                 options['focus_region'] = self.focus_region
             self.session = CameraSession(**options)
             self.focus_region = None
         except Exception as error:
             self.message.set(f"無法開始：{error}")
             return
+        self.analysis = None
+        self.review_button.configure(state="disabled")
         self.photo = None
         self.preview.configure(image="", text="正在連接鏡頭並載入姿態模型…")
         self.metrics.set("角度 — ｜ 可確認完整 — ｜ 等待影像")
@@ -165,9 +288,18 @@ class LiveDialog(tk.Toplevel):
             if preview is not None and self.session.stop_at is None:
                 self.photo = tk.PhotoImage(data=preview['png'])
                 self.preview.configure(image=self.photo, text="")
-                angle = "未知" if preview['angle'] is None else f"{preview['angle']:.1f}°"
-                self.metrics.set(f"膝角 {angle} ｜ 可確認完整 {preview['complete']} 次 ｜ {preview['phase']}")
-                reason = REASONS.get(preview['reason'], "可見關鍵點可判讀，請人工核對側拍與動作")
+                if self.is_trunk:
+                    angle = format_trunk_angle(preview['angle'])
+                    by_side = preview.get('complete_by_side') or {'left': 0, 'right': 0}
+                    self.metrics.set(f"側彎角 {angle} ｜ 左 {by_side['left']} 次／右 {by_side['right']} 次 ｜ {preview['phase']}")
+                else:
+                    angle = "未知" if preview['angle'] is None else f"{preview['angle']:.1f}°"
+                    self.metrics.set(f"{self.angle_label} {angle} ｜ 可確認完整 {preview['complete']} 次 ｜ {preview['phase']}")
+                if self.is_trunk and preview['reason'] == 'unreadable_view':
+                    reason = ("畫面有多人，請只保留一位受測者" if preview.get('people', 1) > 1
+                              else "身體轉離正面或斜坐角度過大，請正對鏡頭坐正（橘框＝暫不計次）")
+                else:
+                    reason = self.reasons.get(preview['reason'], self.ok_hint)
                 self.message.set(f"{preview['time_ms']/1000:.1f} 秒 ｜ 分析 {preview['fps']:.1f} FPS ｜ {reason}")
             if outcome is not None:
                 result, error = outcome
@@ -181,20 +313,43 @@ class LiveDialog(tk.Toplevel):
                     self.metrics.set("本場次未加入紀錄")
                     self.message.set("已取消或尚未取得影像，未加入本場次；原有紀錄保留。")
                 else:
+                    self.analysis = result
                     self.on_result(result)
+                    if result.trace and result.video_path:
+                        self.review_button.configure(state="normal")
                     summary = result.record['summaries']
-                    self.metrics.set((f"完整 {summary[0]['confirmed_complete']} 次 ｜ 部分 {summary[0]['partial']} 次 ｜ 缺漏 {summary[0]['gap_segments']} 段"
-                                      if summary else "全程未偵測到人物；沒有有效計次小結"))
-                    self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
+                    if not summary:
+                        self.metrics.set("全程未偵測到人物；沒有有效計次小結")
+                    elif self.is_trunk:
+                        parts = [f"{SIDE_NAMES[item['side']]} 完整 {item['confirmed_complete']}／部分 {item['partial']}／缺漏 {item['gap_segments']}"
+                                 for item in summary]
+                        self.metrics.set(" ｜ ".join(parts))
+                    else:
+                        self.metrics.set(f"完整 {summary[0]['confirmed_complete']} 次 ｜ 部分 {summary[0]['partial']} 次 ｜ 缺漏 {summary[0]['gap_segments']} 段")
+                    if result.trace and result.video_path:
+                        self.message.set("已加入紀錄並保留本機影片；可按「同步回看」，或至紀錄頁查看。")
+                    else:
+                        self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
         if self.closing and not self.running:
             self.destroy()
+            release_tk_vars(self)
             return
         self.poll_id = self.after(60, self.poll)
+
+    def review(self):
+        if self.analysis is None or not self.analysis.trace or not self.analysis.video_path:
+            return
+        from .review import ReviewWindow
+        self.review_windows.append(ReviewWindow(self, self.analysis))
 
     def close(self):
         if self.running:
             self.closing = True
             self.cancel()
             return
+        for window in self.review_windows:
+            if window.winfo_exists():
+                window.close()
         self.after_cancel(self.poll_id)
         self.destroy()
+        release_tk_vars(self)

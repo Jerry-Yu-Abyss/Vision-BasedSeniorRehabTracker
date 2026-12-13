@@ -18,12 +18,13 @@ from .knee import (
     AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings, knee_angle,
     leg_is_near_vertical, pose_upright,
 )
+from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings, trunk_measurement
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / ".models/pose-landmarker-full/pose_landmarker_full.task"
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
 MODEL_SHA256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
-VIDEO_EXERCISES = ("knee_extension", "elbow_flexion_extension")
+VIDEO_EXERCISES = ("knee_extension", "elbow_flexion_extension", "trunk_side_bend")
 
 
 class AnalysisCancelled(Exception):
@@ -72,6 +73,12 @@ def measure_pose(cv2, mp, detector, frame, timestamp, side, settings, region=Non
         landmarks = [remap_crop_landmarks(pose,region,width,height) for pose in landmarks]
     reason = "no_detection" if not landmarks else "unreadable_view" if len(landmarks) > 1 else "keypoints_missing"
     height, width = original.shape[:2]
+    if exercise == "trunk_side_bend":
+        if len(landmarks) != 1:
+            return landmarks, None, reason
+        angle, reason = trunk_measurement(landmarks[0], width, height, settings)
+        return landmarks, angle, reason
+
     if exercise == "elbow_flexion_extension":
         angle = elbow_angle(landmarks[0], width, height, side, settings.visibility) if len(landmarks) == 1 else None
         return landmarks, angle, reason
@@ -118,6 +125,73 @@ def save_evidence(analysis, path):
             temporary.unlink(missing_ok=True)
 
 
+def extract_overlay_points(landmarks, exercise, side):
+    """Extract compact normalized [x, y] coordinates for the exercise's key joints."""
+    if not landmarks or len(landmarks) != 1:
+        return None
+    pose = landmarks[0]
+    if exercise == "trunk_side_bend":
+        joint_ids = TRUNK_POINTS
+    elif exercise == "elbow_flexion_extension":
+        joint_ids = ELBOW_POINTS.get(side, ())
+    else:
+        joint_ids = (23, 25, 27) if side == "left" else (24, 26, 28) if side == "right" else ()
+    if not joint_ids or len(pose) <= max(joint_ids):
+        return None
+    coords = []
+    any_valid = False
+    for index in joint_ids:
+        point = pose[index]
+        if point is not None and all(
+            value is not None and math.isfinite(value) and 0 <= value <= 1
+            for value in (point.x, point.y)
+        ):
+            coords.append([round(float(point.x), 4), round(float(point.y), 4)])
+            any_valid = True
+        else:
+            coords.append(None)
+    return coords if any_valid else None
+
+
+def draw_trace_overlay(cv2, frame, item, exercise):
+    """Draw saved pose joints, links, and angle HUD on a decoded review frame."""
+    height, width = frame.shape[:2]
+    angle = item.get("angle_deg")
+    points = item.get("points")
+    joint_name = {"knee_extension": "knee", "elbow_flexion_extension": "elbow", "trunk_side_bend": "trunk"}.get(exercise, "angle")
+    color = (40, 195, 65) if angle is not None else (0, 130, 255)
+    if isinstance(points, list):
+        pixels = []
+        for entry in points:
+            if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                px = (int(round(entry[0] * width)), int(round(entry[1] * height)))
+                pixels.append(px)
+            else:
+                pixels.append(None)
+        if exercise == "trunk_side_bend" and len(pixels) == 4:
+            shoulders, hips = pixels[:2], pixels[2:]
+            connections = [(shoulders[0], shoulders[1]), (hips[0], hips[1]),
+                           (shoulders[0], hips[0]), (shoulders[1], hips[1])]
+            for start, end in connections:
+                if start is not None and end is not None:
+                    cv2.line(frame, start, end, color, 2)
+            if all(p is not None for p in pixels):
+                sc = ((shoulders[0][0] + shoulders[1][0]) // 2, (shoulders[0][1] + shoulders[1][1]) // 2)
+                hc = ((hips[0][0] + hips[1][0]) // 2, (hips[0][1] + hips[1][1]) // 2)
+                cv2.line(frame, hc, sc, (0, 220, 255) if angle is not None else (0, 130, 255), 3)
+        else:
+            for start, end in zip(pixels, pixels[1:]):
+                if start is not None and end is not None:
+                    cv2.line(frame, start, end, color, 3)
+        for px in pixels:
+            if px is not None:
+                cv2.circle(frame, px, 4, (0, 220, 255), -1)
+    measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
+    hud = f"{item['time_ms']/1000:.2f}s  {measurement}"
+    cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (15, 25, 35), 3)
+    cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 255), 1)
+
+
 def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name):
     height, width = frame.shape[:2]
     if len(landmarks) == 1 and len(landmarks[0]) > max(joint_ids):
@@ -132,7 +206,16 @@ def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_nam
             positions.append(position)
             cv2.circle(frame, position, 5, (0, 220, 255), -1)
         color = (40, 180, 60) if angle is not None else (0, 130, 255)
-        for start, end in zip(positions, positions[1:]):
+        connections = list(zip(positions, positions[1:]))
+        if joint_name == "trunk":
+            shoulders = positions[:2]
+            hips = positions[2:]
+            connections = [tuple(shoulders), tuple(hips)]
+            if all(point is not None for point in positions):
+                shoulder_center = tuple((a + b) // 2 for a, b in zip(*shoulders))
+                hip_center = tuple((a + b) // 2 for a, b in zip(*hips))
+                connections.append((shoulder_center, hip_center))
+        for start, end in connections:
             if start is not None and end is not None:
                 cv2.line(frame, start, end, color, 3)
     measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
@@ -146,10 +229,20 @@ def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_nam
 def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                   model_path=MODEL_PATH, progress=None, cancel=None, exercise="knee_extension"):
     if exercise not in VIDEO_EXERCISES:
-        raise ValueError("本機影片分析目前支援伸膝與屈伸肘")
-    if side not in ("left", "right") or not isinstance(subject_id, str) or not subject_id.strip():
+        raise ValueError("本機影片分析目前支援伸膝、屈伸肘與軀幹側彎")
+    is_trunk = exercise == "trunk_side_bend"
+    allowed_sides = ("both",) if is_trunk else ("left", "right")
+    if side not in allowed_sides or not isinstance(subject_id, str) or not subject_id.strip():
         raise ValueError("請選本人側別，並填寫去識別個案代碼")
-    if exercise == "elbow_flexion_extension":
+    if is_trunk:
+        settings = TrunkSettings() if settings is None else settings
+        if not isinstance(settings, TrunkSettings):
+            raise ValueError("軀幹側彎影片須使用側彎角設定")
+        counter = TrunkCounter(settings)
+        counter_version, joint_name = TRUNK_COUNTER_VERSION, "trunk"
+        joint_ids = TRUNK_POINTS
+        angle_definition = "2D pixel hip-midpoint to shoulder-midpoint from vertical, degrees (+left, -right)"
+    elif exercise == "elbow_flexion_extension":
         settings = ElbowSettings() if settings is None else settings
         if not isinstance(settings, ElbowSettings):
             raise ValueError("屈伸肘影片須使用肘角設定")
@@ -159,7 +252,7 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
         angle_definition = "2D pixel shoulder-elbow-wrist inner angle; degrees"
     else:
         settings = settings or KneeSettings()
-        if isinstance(settings, ElbowSettings):
+        if isinstance(settings, (ElbowSettings, TrunkSettings)):
             raise ValueError("伸膝影片須使用膝角設定")
         counter = KneeCounter(side, settings)
         counter_version, joint_name = COUNTER_VERSION, "knee"
@@ -174,7 +267,7 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
     record = dict(schema_version=SCHEMA_VERSION, record_id="video-"+identity,
                   session_id="session-"+identity, subject_id=subject_id.strip(),
                   source=dict(kind="model", reference="pending"), started_at=started_at,
-                  exercise=exercise, sides=[side], status="no_detection",
+                  exercise=exercise, sides=["left", "right"] if is_trunk else [side], status="no_detection",
                   duration_ms=0, events=[], summaries=None, error=None)
     validate_record(record)
     cv2, mp, model_bytes, model_hash = load_pose_runtime(model_path)
@@ -210,7 +303,11 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None
                 phase = counter.step(timestamp, angle, reason)
-                trace.append(dict(time_ms=timestamp, angle_deg=angle, reason=None if angle is not None else reason, phase=phase))
+                trace.append(dict(
+                    time_ms=timestamp, angle_deg=angle,
+                    reason=None if angle is not None else reason, phase=phase,
+                    points=extract_overlay_points(landmarks, exercise, side),
+                ))
                 decoded += 1
                 last_ms = timestamp
                 if progress is not None and (time.monotonic() - last_preview >= .15):
@@ -225,9 +322,10 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
             raise AnalysisCancelled("已取消分析，原有紀錄保留")
         duration=max(last_ms+1,round(last_ms+1000/fps))
         summary=counter.finish(duration)
+        summaries = summary if is_trunk else [summary]
         if pose_frames:
-            record.update(status="limited" if summary['gap_segments'] else "ok",
-                          events=counter.events,summaries=[summary])
+            record.update(status="limited" if any(item['gap_segments'] for item in summaries) else "ok",
+                          events=counter.events,summaries=summaries)
         record['duration_ms']=duration
         metadata=dict(counter_version=counter_version,model="Pose Landmarker Full float16/1",model_url=MODEL_URL,model_sha256=model_hash,
                       video_sha256=file_sha256(path,cancel),video_filename=path.name,

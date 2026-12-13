@@ -11,10 +11,13 @@ import unittest
 from unittest import mock
 
 from rehab_records import validate_record
+from rehab_records.elbow import ELBOW_COUNTER_VERSION, ElbowSettings
 from rehab_records.gui import EXAMPLES, RecordViewer
 from rehab_records import load_records
 from rehab_records.knee import COUNTER_VERSION, KneeSettings
 from rehab_records.live import BACKENDS, CameraSession, FrameHealth, PreviewSlot, analyse_camera, put_latest
+from rehab_records.mvp import demo_record
+from rehab_records.trunk import TRUNK_COUNTER_VERSION, TrunkSettings
 from rehab_records.video import VideoAnalysis, measure_pose
 
 
@@ -53,6 +56,24 @@ class HealthTests(unittest.TestCase):
                     analyse_camera(1,side='left',subject_id='synthetic',focus_region=region)
                 runtime.assert_not_called()
 
+    def test_live_rejects_unsupported_exercise_mismatched_settings_and_side_before_runtime(self):
+        cases = (
+            dict(exercise='walking', side='left', settings=KneeSettings()),
+            dict(exercise='elbow_flexion_extension', side='left', settings=KneeSettings()),
+            dict(exercise='elbow_flexion_extension', side='both', settings=ElbowSettings()),
+            dict(exercise='elbow_flexion_extension', side='left', settings=ElbowSettings(), focus_region=(0, 0, 1, 1)),
+            dict(exercise='trunk_side_bend', side='both', settings=KneeSettings()),
+            dict(exercise='trunk_side_bend', side='left', settings=TrunkSettings()),
+            dict(exercise='trunk_side_bend', side='both', settings=TrunkSettings(), focus_region=(0, 0, 1, 1)),
+            dict(exercise='knee_extension', side='left', settings=ElbowSettings()),
+            dict(exercise='knee_extension', side='left', settings=TrunkSettings()),
+        )
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs), mock.patch('rehab_records.live.load_pose_runtime') as runtime:
+                with self.assertRaises(ValueError):
+                    analyse_camera(1, subject_id='synthetic', **kwargs)
+                runtime.assert_not_called()
+
     def test_shared_preview_overwrites_and_never_waits_for_locked_slot(self):
         slot = PreviewSlot(multiprocessing.get_context('spawn'))
         slot.put_nowait({'frame': 1})
@@ -85,13 +106,15 @@ class PipelineTests(unittest.TestCase):
         self.capture.read.side_effect = read
 
     def run_camera(self, measurements, **kwargs):
+        side = kwargs.pop('side', 'right')
+        settings = kwargs.pop('settings', KneeSettings(settle_ms=0))
         with mock.patch('rehab_records.live.load_pose_runtime', return_value=(self.cv2, None, b'model', 'test-hash')), \
              mock.patch('rehab_records.live.create_pose_detector', return_value=nullcontext(None)), \
              mock.patch('rehab_records.live.measure_pose', side_effect=measurements) as measurement, \
              mock.patch.object(self.cv2, 'VideoCapture', return_value=self.capture):
             self.measurement = measurement
-            return analyse_camera(1, backend=BACKENDS[0], side='right', subject_id='synthetic-live',
-                settings=KneeSettings(settle_ms=0), max_frames=len(measurements), **kwargs)
+            return analyse_camera(1, backend=BACKENDS[0], side=side, subject_id='synthetic-live',
+                settings=settings, max_frames=len(measurements), **kwargs)
 
     def test_complete_cycle_reuses_counter_and_validates_record(self):
         result = self.run_camera([([[]], angle, 'keypoints_missing') for angle in (90, 120, 160, 90)])
@@ -168,39 +191,6 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(angle)
         self.assertEqual(reason, 'keypoints_missing')
 
-    def test_preparation_defaults_to_full_frame_without_crop_thrashing(self):
-        from types import SimpleNamespace as Point
-        points=[Point(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
-        for i,x,y in ((12,.5,.2),(24,.5,.5),(26,.75,.5),(28,.75,.9)):
-            points[i].x,points[i].y=x,y
-        objects=[dict(label='chair',score=.9,box=[.4,.4,.9,1])]
-        updates=[]
-        with mock.patch('rehab_records.preparation.YoloObjects') as factory:
-            factory.return_value.detect.return_value=objects
-            self.run_camera([([points],90,'keypoints_missing'),([points],90,'keypoints_missing')],
-                            preparation=True,progress=updates.append)
-        for call in self.measurement.call_args_list:
-            self.assertNotIn('region',call.kwargs)
-        self.assertIsNone(updates[0]['preparation']['focus_region'])
-
-    def test_preparation_crop_is_reset_on_loss_before_full_frame_reacquisition(self):
-        from types import SimpleNamespace as Point
-        points=[Point(x=.5,y=.5,visibility=1,presence=1) for _ in range(33)]
-        for i,x,y in ((12,.5,.2),(24,.5,.5),(26,.75,.5),(28,.75,.9)):
-            points[i].x,points[i].y=x,y
-        objects=[dict(label='chair',score=.9,box=[.4,.4,.9,1])]
-        updates=[]
-        with mock.patch('rehab_records.preparation.YoloObjects') as factory:
-            factory.return_value.detect.return_value=objects
-            result=self.run_camera([([points],90,'keypoints_missing'),([],None,'no_detection'),
-                                    ([points],90,'keypoints_missing')],preparation=True,use_focus_crop=True,progress=updates.append)
-        self.assertNotIn('region',self.measurement.call_args_list[0].kwargs)
-        self.assertIn('region',self.measurement.call_args_list[1].kwargs)
-        self.assertNotIn('region',self.measurement.call_args_list[2].kwargs)
-        self.assertIsNone(updates[1]['preparation']['focus_region'])
-        self.assertFalse(updates[1]['preparation']['eligible'])
-        self.assertEqual(result['kind'],'preparation')
-
     def test_cropped_measurement_maps_back_before_angle_calculation(self):
         from types import SimpleNamespace as Point
         from rehab_records.pose_focus import remap_crop_landmarks
@@ -228,6 +218,69 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(cv.circle.call_count,5)
         forbidden={(round(points[i].x*160),60) for i in (12,24,25,26,28,30,32)}
         for call in cv.circle.call_args_list:self.assertNotIn(call.args[1],forbidden)
+
+    def test_elbow_live_complete_cycle_and_arm_only_preview(self):
+        from types import SimpleNamespace as Point
+        from rehab_records.live import draw_pose
+        angles = (160, 120, 68, 65, 65, 160)
+        result = self.run_camera(
+            [([[]], angle, 'keypoints_missing') for angle in angles],
+            exercise='elbow_flexion_extension', side='left',
+            settings=ElbowSettings(settle_ms=0, hold_ms=1),
+        )
+        validate_record(result.record)
+        self.assertEqual(result.record['exercise'], 'elbow_flexion_extension')
+        self.assertEqual(result.record['sides'], ['left'])
+        self.assertEqual(result.record['status'], 'ok')
+        self.assertEqual(result.record['summaries'][0]['confirmed_complete'], 1)
+        self.assertEqual(result.metadata['counter_version'], ELBOW_COUNTER_VERSION)
+        self.assertEqual(result.metadata['angle_definition'],
+                         '2D pixel shoulder-elbow-wrist inner angle; degrees')
+        self.assertEqual(self.measurement.call_args.kwargs['exercise'], 'elbow_flexion_extension')
+
+        points = [Point(x=i / 40, y=.5, visibility=1, presence=1) for i in range(33)]
+        cv = mock.Mock()
+        frame = self.np.zeros((120, 160, 3), dtype=self.np.uint8)
+        draw_pose(cv, frame, [points], .65, 'left', exercise='elbow_flexion_extension')
+        self.assertEqual(cv.circle.call_count, 3)
+        expected = {(round(points[i].x * 160), 60) for i in (11, 13, 15)}
+        self.assertEqual({call.args[1] for call in cv.circle.call_args_list}, expected)
+
+    def test_trunk_live_bilateral_cycles_gap_and_torso_preview(self):
+        from types import SimpleNamespace as Point
+        from rehab_records.live import draw_pose
+        updates = []
+        sequence = [
+            ([[]], 0, None), ([[]], 22, None), ([[]], 22, None), ([[]], 0, None),
+            ([[]], -22, None), ([[]], -22, None), ([[]], 0, None), ([], None, 'no_detection'),
+        ]
+        result = self.run_camera(
+            sequence, exercise='trunk_side_bend', side='both',
+            settings=TrunkSettings(settle_ms=0, hold_ms=1), progress=updates.append,
+        )
+        validate_record(result.record)
+        self.assertEqual(result.record['exercise'], 'trunk_side_bend')
+        self.assertEqual(result.record['sides'], ['left', 'right'])
+        self.assertEqual(result.record['status'], 'limited')
+        self.assertEqual([(item['side'], item['confirmed_complete'], item['gap_segments'], item['actual_complete_total'])
+                          for item in result.record['summaries']],
+                         [('left', 1, 1, None), ('right', 1, 1, None)])
+        self.assertEqual(result.metadata['counter_version'], TRUNK_COUNTER_VERSION)
+        self.assertTrue(updates and 'complete_by_side' in updates[0])
+        self.assertEqual(self.measurement.call_args.kwargs['exercise'], 'trunk_side_bend')
+
+        points = [Point(x=i / 40, y=.3 if i < 20 else .7, visibility=1, presence=1) for i in range(33)]
+        cv = mock.Mock()
+        frame = self.np.zeros((120, 160, 3), dtype=self.np.uint8)
+        draw_pose(cv, frame, [points], .65, 'both', exercise='trunk_side_bend', valid=True)
+        self.assertEqual(cv.circle.call_count, 4)
+        # Four torso frame edges plus the hip-midpoint to shoulder-midpoint axis line.
+        self.assertEqual(cv.line.call_count, 5)
+        self.assertEqual(cv.line.call_args_list[0].args[3], (40, 200, 70))
+
+        cv.reset_mock()
+        draw_pose(cv, frame, [points], .65, 'both', exercise='trunk_side_bend', valid=False)
+        self.assertTrue(all(call.args[3] == (0, 130, 255) for call in cv.line.call_args_list))
 
 
 class SessionTests(unittest.TestCase):
@@ -370,7 +423,13 @@ class LiveGuiTests(unittest.TestCase):
 
     def test_controls_fit_default_window(self):
         self.dialog.update()
+        self.assertFalse(self.dialog.advanced_visible)
         self.assertTrue(self.dialog.stop_button.winfo_ismapped())
+        self.assertLessEqual(self.dialog.stop_button.winfo_rooty() + self.dialog.stop_button.winfo_height(),
+                             self.dialog.winfo_rooty() + self.dialog.winfo_height())
+        self.dialog.toggle_advanced()
+        self.dialog.update()
+        self.assertTrue(self.dialog.advanced_visible)
         self.assertLessEqual(self.dialog.stop_button.winfo_rooty() + self.dialog.stop_button.winfo_height(),
                              self.dialog.winfo_rooty() + self.dialog.winfo_height())
 
@@ -412,6 +471,80 @@ class LiveGuiTests(unittest.TestCase):
             launch.assert_not_called()
         self.dialog.cancel()
         self.poll()
+
+    def test_elbow_live_dialog_requires_side_and_passes_hold_and_exercise(self):
+        self.dialog.close()
+        dialog = self.viewer.open_live(exercise='elbow_flexion_extension')
+        self.dialog = dialog
+        self.assertIsNone(self.viewer.open_live(exercise='trunk_side_bend'))
+        self.assertIn('再切換動作', self.viewer.feedback.get())
+        self.assertEqual(dialog.values['side'].get(), '')
+        dialog.confirmed.set(True)
+        dialog.start()
+        self.assertFalse(dialog.running)
+        self.assertIn('本人左側或右側', dialog.message.get())
+
+        dialog.values['side'].set('本人左側')
+        self.assertFalse(dialog.confirmed.get())
+        dialog.values['hold_ms'].set('250')
+        dialog.confirmed.set(True)
+        dialog.start()
+        self.assertTrue(dialog.running)
+        self.assertEqual(dialog.session.options['exercise'], 'elbow_flexion_extension')
+        self.assertEqual(dialog.session.options['side'], 'left')
+        self.assertEqual(dialog.session.options['settings'].hold_ms, 250)
+
+        record = demo_record('elbow_flexion_extension', ['left'], 'synthetic-elbow-live',
+                             '2026-12-13T00:15:00+08:00', limited=False)
+        record['source'] = {'kind': 'model', 'reference': 'mocked live elbow'}
+        dialog.session.outcome = (VideoAnalysis(record, {'source_label': '即時鏡頭 1／MSMF'}, []), None)
+        self.poll()
+        self.assertEqual(len(self.viewer.records), 1)
+        self.assertIn('完整 1 次', dialog.metrics.get())
+        self.assertIn('屈伸肘', self.viewer.feedback.get())
+        dialog.update()
+        self.assertLessEqual(dialog.stop_button.winfo_rooty() + dialog.stop_button.winfo_height(),
+                             dialog.winfo_rooty() + dialog.winfo_height())
+
+    def test_trunk_live_dialog_passes_mirror_and_renders_bilateral_metrics(self):
+        self.dialog.close()
+        dialog = self.viewer.open_live(exercise='trunk_side_bend')
+        self.dialog = dialog
+        dialog.confirmed.set(True)
+        dialog.mirrored.set(True)
+        self.assertFalse(dialog.confirmed.get())
+        dialog.values['left_target_angle'].set('18')
+        dialog.values['right_target_angle'].set('20')
+        dialog.values['hold_ms'].set('250')
+        dialog.confirmed.set(True)
+        dialog.start()
+        self.assertTrue(dialog.running)
+        self.assertEqual(dialog.session.options['exercise'], 'trunk_side_bend')
+        self.assertEqual(dialog.session.options['side'], 'both')
+        settings = dialog.session.options['settings']
+        self.assertTrue(settings.mirrored)
+        self.assertEqual((settings.left_target_angle, settings.right_target_angle, settings.hold_ms), (18.0, 20.0, 250))
+
+        preview_png = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+                       b'\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc```\x00\x00\x00\x04\x00\x01'
+                       b'\xf6\x178U\x00\x00\x00\x00IEND\xaeB`\x82')
+        preview = dict(png=preview_png, time_ms=2500, angle=18.5, phase='已達標，等待回中',
+                       reason=None, complete=1, complete_by_side={'left': 1, 'right': 0}, fps=24.0)
+        with mock.patch.object(dialog.session, 'poll', return_value=(preview, None)):
+            self.poll()
+        self.assertIn('側彎角 本人左側 18.5°', dialog.metrics.get())
+        self.assertIn('左 1 次／右 0 次', dialog.metrics.get())
+
+        record = demo_record('trunk_side_bend', ['left', 'right'], 'synthetic-trunk-live',
+                             '2026-12-13T00:15:00+08:00', limited=False)
+        record['source'] = {'kind': 'model', 'reference': 'mocked live trunk'}
+        dialog.session.outcome = (VideoAnalysis(record, {'source_label': '即時鏡頭 1／MSMF'}, []), None)
+        self.poll()
+        self.assertIn('本人左側 完整 1', dialog.metrics.get())
+        self.assertIn('本人右側 完整 1', dialog.metrics.get())
+        dialog.update()
+        self.assertLessEqual(dialog.stop_button.winfo_rooty() + dialog.stop_button.winfo_height(),
+                             dialog.winfo_rooty() + dialog.winfo_height())
 
 
 if __name__ == '__main__':

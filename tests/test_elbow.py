@@ -118,8 +118,8 @@ class ElbowCounterTests(unittest.TestCase):
 
 class ElbowVideoDispatchTests(unittest.TestCase):
     def test_video_rejects_unsupported_exercise_and_mismatched_settings(self):
-        with self.assertRaisesRegex(ValueError, "伸膝與屈伸肘"):
-            analyse_video("unused.mp4", side="left", subject_id="test", exercise="trunk_side_bend")
+        with self.assertRaisesRegex(ValueError, "本機影片分析目前支援"):
+            analyse_video("unused.mp4", side="left", subject_id="test", exercise="walking")
         with self.assertRaisesRegex(ValueError, "肘角設定"):
             analyse_video("unused.mp4", side="left", subject_id="test",
                           exercise="elbow_flexion_extension", settings=KneeSettings())
@@ -223,7 +223,8 @@ class VerifyElbowVideoTests(unittest.TestCase):
             status="ok",
             duration_ms=2100,
             events=[dict(kind="complete", side="left", start_ms=1000, end_ms=2000, reason=None)],
-            summaries=[dict(side="left", confirmed_complete=1, partial=0, gap_segments=0, actual_complete_total=1)],
+            summaries=[dict(side="left", confirmed_complete=1, partial=0, gap_segments=0, actual_complete_total=1,
+                            min_angle_deg=65.0, max_angle_deg=160.0, rom_deg=95.0)],
             error=None,
         )
         metadata = dict(

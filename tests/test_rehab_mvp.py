@@ -1,4 +1,4 @@
-"""Verify preparation gates and synthetic/real input boundaries in the MVP."""
+"""Verify unified three-exercise start flow and metadata handoff in the MVP."""
 
 from pathlib import Path
 import tempfile
@@ -29,7 +29,7 @@ class DemoRecordTests(unittest.TestCase):
                             self.assertEqual(record["summaries"][0]["gap_segments"], 1)
                         else:
                             expected = 2 if exercise == "knee_extension" else 1
-                            self.assertEqual([s["actual_complete_total"] for s in record["summaries"]], [expected]*len(sides))
+                            self.assertEqual([s["actual_complete_total"] for s in record["summaries"]], [expected] * len(sides))
                         with tempfile.TemporaryDirectory() as folder:
                             path = Path(folder) / "records.json"
                             export_records([record], path)
@@ -66,127 +66,104 @@ class MVPFlowTests(unittest.TestCase):
         self.app = RehabMVP(self.root)
         self.addCleanup(self.app.close)
 
-    def prepare(self):
-        self.app.check_mode.set('manual')
-        self.app.set_check_mode()
-        for variable in self.app.checks:
-            variable.set("已核對")
+    def test_unified_three_exercise_switches_and_side_controls(self):
+        self.assertFalse(hasattr(self.app, "precheck_button"))
+        self.assertFalse(hasattr(self.app, "demo_button"))
+        self.assertFalse(hasattr(self.app.viewer, "video_button"))
+        self.assertFalse(hasattr(self.app.viewer, "live_button"))
 
-    def finish(self):
-        self.root.after_cancel(self.app.timer)
-        self.app.timer = None
-        self.app.advance_demo(4)
-        self.root.update()
-
-    def test_preparation_gate_blocks_unconfirmed_adjust_and_unreadable(self):
-        for value in ("未核對", "需調整", "無法確認"):
-            self.prepare()
-            self.app.checks[1].set(value)
-            self.app.start_demo()
-            self.assertFalse(self.app.running)
-            self.assertFalse(self.app.viewer.records)
-            self.assertIn("尚未完成準備", self.app.message.get())
-
-    def test_demo_appends_unknown_summary_and_cancellation_preserves_records(self):
-        self.prepare()
-        self.app.start_demo()
-        self.assertTrue(self.app.running)
-        self.assertEqual(self.app.notebook.tab(self.app.history, "state"), "disabled")
-        self.finish()
-        self.assertEqual(self.app.viewer.metrics["actual_complete_total"].get(), "未知")
-        self.assertIn("合成", self.app.viewer.source.get())
-        self.assertEqual(self.app.notebook.select(), str(self.app.history))
-        before = list(self.app.viewer.records)
-        self.app.start_demo()
-        self.app.cancel_demo()
-        self.root.update()
-        self.assertEqual(self.app.viewer.records, before)
-        self.assertIsNone(self.app.timer)
-        self.assertFalse(self.app.running)
-        self.assertIn("未加入中途結果", self.app.message.get())
-
-    def test_switch_resets_checks_and_bilateral_result_retains_right_total(self):
-        self.prepare()
         self.app.exercise.set(EXERCISE_NAMES["trunk_side_bend"])
         self.app.change_exercise()
         self.assertEqual(self.app.side.get(), "本人左右側")
-        self.assertTrue(all(v.get() == "未核對" for v in self.app.checks))
-        self.assertTrue(self.app.video_button.instate(["disabled"]))
-        self.prepare()
-        self.app.start_demo()
-        self.finish()
-        self.app.viewer.filters["side"].set("本人右側")
-        self.app.viewer.apply_filters()
-        self.assertEqual(self.app.viewer.metrics["actual_complete_total"].get(), "1")
+        self.assertTrue(self.app.side_box.instate(["disabled"]))
+        self.assertEqual(self.app.live_button.cget("text"), "Camo 即時軀幹側彎…")
+        self.assertEqual(self.app.video_button.cget("text"), "使用軀幹側彎影片…")
 
-    def test_real_video_receives_metadata_but_requires_framing_confirmation(self):
-        self.prepare()
-        self.app.subject.set("synthetic-video-test")
-        self.app.side.set("本人左側")
-        self.app.stamp.set(STAMP)
-        self.app.start_video()
-        dialog = self.app.viewer.video_dialog
-        self.assertEqual(dialog.values["subject"].get(), "synthetic-video-test")
-        self.assertEqual(dialog.values["side"].get(), "本人左側")
-        self.assertEqual(dialog.values["started_at"].get(), STAMP)
-        self.assertFalse(dialog.confirmed.get())
-        self.assertFalse(dialog.running)
-        self.app.start_demo()
-        self.assertFalse(self.app.running)
-        self.assertIn("關閉目前的影片分析", self.app.message.get())
-
-    def test_elbow_video_opens_without_live_preparation_and_has_no_default_side(self):
-        self.app.subject.set("synthetic-elbow-test")
-        self.app.stamp.set(STAMP)
-        self.app.side.set("本人右側")
-        self.app.exercise.set(EXERCISE_NAMES["elbow_flexion_extension"])
+        self.app.exercise.set(EXERCISE_NAMES["knee_extension"])
         self.app.change_exercise()
-        self.assertFalse(self.app.video_button.instate(["disabled"]))
-        self.assertTrue(self.app.live_button.instate(["disabled"]))
-        self.assertTrue(all(variable.get() == "未核對" for variable in self.app.checks))
+        self.assertEqual(self.app.side.get(), "本人右側")
+        self.assertFalse(self.app.side_box.instate(["disabled"]))
+        self.assertEqual(self.app.live_button.cget("text"), "Camo 即時伸膝…")
+        self.assertEqual(self.app.video_button.cget("text"), "使用伸膝影片…")
+
+    def test_knee_and_elbow_carry_selected_side_into_video_and_live_dialogs(self):
+        self.app.subject.set("subject-unified")
+        self.app.stamp.set(STAMP)
+        for exercise_key in ("knee_extension", "elbow_flexion_extension"):
+            with self.subTest(exercise=exercise_key):
+                self.app.exercise.set(EXERCISE_NAMES[exercise_key])
+                self.app.change_exercise()
+                self.app.side.set("本人左側")
+
+                self.app.start_video()
+                vd = self.app.viewer.video_dialog
+                self.assertEqual(vd.exercise, exercise_key)
+                self.assertEqual(vd.values["subject"].get(), "subject-unified")
+                self.assertEqual(vd.values["side"].get(), "本人左側")
+                self.assertEqual(vd.values["started_at"].get(), STAMP)
+                self.assertFalse(vd.confirmed.get())
+                self.assertFalse(vd.advanced_visible)
+                vd.close()
+
+                self.app.start_live()
+                ld = self.app.viewer.live_dialog
+                self.assertEqual(ld.exercise, exercise_key)
+                self.assertEqual(ld.values["subject"].get(), "subject-unified")
+                self.assertEqual(ld.values["side"].get(), "本人左側")
+                self.assertFalse(ld.confirmed.get())
+                self.assertFalse(ld.advanced_visible)
+                ld.close()
+
+    def test_trunk_opens_video_and_live_without_side_field(self):
+        self.app.subject.set("subject-trunk")
+        self.app.stamp.set(STAMP)
+        self.app.exercise.set(EXERCISE_NAMES["trunk_side_bend"])
+        self.app.change_exercise()
 
         self.app.video_button.invoke()
-        dialog = self.app.viewer.video_dialog
-        self.assertEqual(dialog.exercise, "elbow_flexion_extension")
-        self.assertEqual(dialog.values["subject"].get(), "synthetic-elbow-test")
-        self.assertEqual(dialog.values["started_at"].get(), STAMP)
-        self.assertEqual(dialog.values["side"].get(), "")
-        self.assertFalse(dialog.confirmed.get())
+        vd = self.app.viewer.video_dialog
+        self.assertEqual(vd.exercise, "trunk_side_bend")
+        self.assertEqual(vd.values["subject"].get(), "subject-trunk")
+        self.assertFalse(vd.confirmed.get())
+        vd.close()
+
+        self.app.live_button.invoke()
+        ld = self.app.viewer.live_dialog
+        self.assertEqual(ld.exercise, "trunk_side_bend")
+        self.assertEqual(ld.values["subject"].get(), "subject-trunk")
+        self.assertFalse(ld.confirmed.get())
+        ld.close()
 
     def test_empty_subject_or_bad_time_cannot_start(self):
-        self.prepare()
         self.app.subject.set(" ")
-        self.app.start_demo()
-        self.assertFalse(self.app.running)
+        self.app.start_live()
+        self.assertIsNone(self.app.viewer.live_dialog)
+        self.assertIn("無法開始", self.app.message.get())
+
         self.app.subject.set("synthetic-test")
         self.app.stamp.set("invalid")
         self.app.start_video()
         self.assertIsNone(self.app.viewer.video_dialog)
         self.assertIn("無法開始", self.app.message.get())
 
-    def test_live_camera_receives_subject_side_and_blocks_parallel_demo(self):
-        self.prepare()
-        self.app.subject.set('synthetic-live-test')
-        self.app.side.set('本人左側')
+    def test_parallel_video_and_live_dialogs_are_blocked(self):
+        self.app.subject.set("synthetic-live-test")
         self.app.start_live()
-        dialog = self.app.viewer.live_dialog
-        self.assertEqual(dialog.values['subject'].get(), 'synthetic-live-test')
-        self.assertEqual(dialog.values['side'].get(), '本人左側')
-        self.assertFalse(dialog.confirmed.get())
-        self.app.start_demo()
-        self.assertFalse(self.app.running)
-        self.assertIn('關閉目前的即時鏡頭', self.app.message.get())
+        self.assertIsNotNone(self.app.viewer.live_dialog)
+        self.app.start_video()
+        self.assertIsNone(self.app.viewer.video_dialog)
+        self.assertIn("先關閉即時鏡頭", self.app.message.get())
 
     def test_preparation_and_history_footer_fit_default_window(self):
         self.root.deiconify()
         self.root.update()
-        for page, widget in ((self.app.preparation, self.app.demo_button),
-                              (self.app.history, self.app.viewer.feedback_label)):
+        for page, widget in ((self.app.preparation, self.app.live_button),
+                             (self.app.history, self.app.viewer.feedback_label)):
             self.app.notebook.select(page)
             self.root.update()
             self.assertTrue(widget.winfo_ismapped())
-            self.assertLessEqual(widget.winfo_rooty()+widget.winfo_height(),
-                                 self.root.winfo_rooty()+self.root.winfo_height())
+            self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(),
+                                 self.root.winfo_rooty() + self.root.winfo_height())
         self.assertGreater(self.app.viewer.detail.winfo_height(), 30)
 
 

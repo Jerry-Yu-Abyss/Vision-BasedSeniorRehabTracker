@@ -64,6 +64,23 @@ class ReviewDataTests(unittest.TestCase):
             ReviewWindow.render(view, 3, b"preview")
         self.assertIn("肘角 未知（關鍵點缺漏）", view.position.set.call_args.args[0])
 
+    def test_trunk_review_accepts_signed_angles_and_tracks_each_side(self):
+        record = load_records(EXAMPLES / "t7-side-specific.json")[0]
+        trace = [dict(time_ms=time_ms, angle_deg=angle, phase="合成測試")
+                 for time_ms, angle in [(0, 0), (3000, None), (8000, -25), (10000, 0)]]
+        analysis = VideoAnalysis(record, dict(video_sha256="a"*64, decoded_frames=len(trace)), trace)
+        validate_analysis(analysis)
+        view = mock.Mock(analysis=analysis, playing=False)
+        view.kind_name.side_effect = ReviewWindow.kind_name
+        with mock.patch("rehab_records.review.tk.PhotoImage"):
+            ReviewWindow.render(view, 2, b"preview")
+        message = view.position.set.call_args.args[0]
+        self.assertIn("側彎角 本人右側 25.0°", message)
+        self.assertIn("目前區段：本人右側 完整", message)
+        self.assertIn("本人左側 完整 0、部分 0、缺漏 1", message)
+        self.assertEqual(counts_at_time(record, 10000, side="right")["complete"], 1)
+        self.assertEqual(counts_at_time(record, 10000, side="left")["complete"], 0)
+
 
 class ReviewVideoTests(unittest.TestCase):
     def setUp(self):
@@ -133,6 +150,27 @@ class ReviewVideoTests(unittest.TestCase):
         wait_for(lambda:view.index>=1)
         view.pause()
         self.assertFalse(view.playing)
+
+    def test_decoder_draws_pose_overlay_and_respects_toggle(self):
+        analysis = deepcopy(self.analysis)
+        analysis.trace[0]["points"] = [[0.25, 0.3], [0.5, 0.5], [0.75, 0.5]]
+        validate_analysis(analysis)
+        decoder = ReviewDecoder(analysis, self.path)
+        try:
+            self.assertEqual(decoder.results.get(timeout=5)[0], "ready")
+            decoder.request(1, 0, show_overlay=True)
+            _, (_, _, png_on) = decoder.results.get(timeout=5)
+            decoder.request(2, 0, show_overlay=False)
+            _, (_, _, png_off) = decoder.results.get(timeout=5)
+            self.assertNotEqual(png_on, png_off)
+        finally:
+            decoder.stop.set()
+            decoder.thread.join(timeout=3)
+
+        bad = deepcopy(analysis)
+        bad.trace[0]["points"] = [[1.5, 0.2]]
+        with self.assertRaisesRegex(ValueError, "points"):
+            validate_analysis(bad)
 
 
 if __name__=='__main__':unittest.main()
