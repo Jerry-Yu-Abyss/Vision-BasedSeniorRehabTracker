@@ -12,7 +12,7 @@ from unittest import mock
 
 from rehab_records import RecordStore, SCHEMA_VERSION, validate_record
 from rehab_records.knee import KneeSettings
-from rehab_records.live import BACKENDS, CameraSession, analyse_camera
+from rehab_records.live import BACKENDS, CameraSession, analyse_camera, draw_pose
 from rehab_records.mvp import RehabMVP
 from rehab_records.review import ReviewDecoder, validate_analysis
 from rehab_records.video import VideoAnalysis, file_sha256
@@ -39,6 +39,33 @@ class LiveVideoRecordingTests(unittest.TestCase):
 
         capture.read.side_effect = read
         return capture
+
+    def test_full_live_pose_survives_recording_store_reload_and_uses_full_preview(self):
+        from types import SimpleNamespace
+        pose = [SimpleNamespace(x=(i+1)/40, y=.5, visibility=1., presence=1.) for i in range(33)]
+        pose[13].visibility = .1
+        updates = []
+        capture = self._fake_capture()
+        with tempfile.TemporaryDirectory() as folder:
+            store = RecordStore(Path(folder))
+            with (mock.patch('rehab_records.live.load_pose_runtime', return_value=(self.cv2, None, b'm', 'hash')),
+                  mock.patch('rehab_records.live.create_pose_detector', return_value=nullcontext(None)),
+                  mock.patch('rehab_records.live.measure_pose', return_value=([pose], 90., None)),
+                  mock.patch.object(self.cv2, 'VideoCapture', return_value=capture),
+                  mock.patch('rehab_records.live.draw_pose', wraps=draw_pose) as draw):
+                result = analyse_camera(1, backend=BACKENDS[0], side='left', subject_id='synthetic-full-pose',
+                                        settings=KneeSettings(settle_ms=0), max_frames=2, progress=updates.append,
+                                        save_video_dir=store.sessions_dir, record_id='full-pose-live')
+            self.assertTrue(draw.call_args.kwargs['full_body'])
+            self.assertTrue(updates)
+            self.assertEqual(len(result.trace[0]['pose_points']), 33)
+            self.assertIsNone(result.trace[0]['pose_points'][13])
+            self.assertEqual(result.trace[0]['pose_points'][32], [pose[32].x, pose[32].y])
+            store.append(result.record)
+            store.save_session_evidence(result)
+            restored, _ = store.load_session_review('full-pose-live')
+            self.assertEqual(restored.trace, result.trace)
+            validate_analysis(restored)
 
     def test_live_capture_saves_video_and_trace_compatible_with_review_decoder(self):
         capture = self._fake_capture()
