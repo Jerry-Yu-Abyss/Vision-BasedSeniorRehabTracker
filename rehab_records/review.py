@@ -12,7 +12,7 @@ from tkinter import ttk
 
 from . import validate_record
 from .gui import EXERCISE_NAMES, REASON_NAMES, SIDE_NAMES, format_trunk_angle
-from .video import VideoAnalysis, file_sha256
+from .video import VideoAnalysis, draw_trace_overlay, file_sha256
 
 
 def validate_analysis(analysis):
@@ -37,6 +37,16 @@ def validate_analysis(analysis):
             raise ValueError(f"trace[{index}] 角度無效")
         if not isinstance(item.get('phase'),str):
             raise ValueError(f"trace[{index}] 缺少階段文字")
+        pts = item.get('points')
+        if pts is not None:
+            if not isinstance(pts, list) or not (1 <= len(pts) <= 6):
+                raise ValueError(f"trace[{index}] points 格式無效")
+            for entry in pts:
+                if entry is not None and (
+                    not isinstance(entry, (list, tuple)) or len(entry) != 2
+                    or not all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 1 for v in entry)
+                ):
+                    raise ValueError(f"trace[{index}] points 座標無效")
         previous=timestamp
 
 
@@ -83,10 +93,10 @@ class ReviewDecoder:
             except queue.Full:
                 pass
 
-    def request(self,sequence,index):
+    def request(self,sequence,index,show_overlay=True):
         try:self.requests.get_nowait()
         except queue.Empty:pass
-        try:self.requests.put_nowait((sequence,index))
+        try:self.requests.put_nowait((sequence,index,bool(show_overlay)))
         except queue.Full:pass
 
     def run(self):
@@ -101,8 +111,9 @@ class ReviewDecoder:
             if not capture.isOpened():raise ValueError("無法開啟原影片")
             self.emit(('ready',None))
             next_index=-1
+            exercise = self.analysis.record['exercise']
             while not self.stop.is_set():
-                try:sequence,index=self.requests.get(timeout=.1)
+                try:sequence,index,show_overlay=self.requests.get(timeout=.1)
                 except queue.Empty:continue
                 if not 0 <= index < len(self.analysis.trace):raise ValueError("回看影格超出範圍")
                 if next_index!=index:
@@ -117,6 +128,8 @@ class ReviewDecoder:
                 h,w=frame.shape[:2]
                 scale=min(720/w,240/h,1)
                 frame=cv2.resize(frame,(max(1,round(w*scale)),max(1,round(h*scale))))
+                if show_overlay:
+                    draw_trace_overlay(cv2, frame, self.analysis.trace[index], exercise)
                 png=cv2.imencode('.png',frame)[1].tobytes()
                 self.emit(('frame',(sequence,index,png)))
         except Exception as error:
@@ -159,6 +172,10 @@ class ReviewWindow(tk.Toplevel):
         self.speed=tk.StringVar(value='1')
         ttk.Label(controls,text=' 目標速度 ').pack(side='left')
         ttk.Combobox(controls,textvariable=self.speed,values=['0.5','1','2'],state='readonly',width=5).pack(side='left')
+        self.show_overlay=tk.BooleanVar(value=True)
+        self.overlay_button=ttk.Checkbutton(controls,text='顯示姿態標註',variable=self.show_overlay,
+                                            command=lambda:self.request(self.index))
+        self.overlay_button.pack(side='left',padx=(10,0))
         self.clock=tk.StringVar(value='—')
         ttk.Label(controls,textvariable=self.clock).pack(side='right')
         self.scale=ttk.Scale(body,from_=0,to=1,command=self.seek_slider,state='disabled')
@@ -241,7 +258,7 @@ class ReviewWindow(tk.Toplevel):
     def request(self,index):
         if not self.ready:return
         self.sequence+=1
-        self.decoder.request(self.sequence,max(0,min(int(index),len(self.analysis.trace)-1)))
+        self.decoder.request(self.sequence,max(0,min(int(index),len(self.analysis.trace)-1)),self.show_overlay.get())
 
     def render(self,index,png):
         self.index=index

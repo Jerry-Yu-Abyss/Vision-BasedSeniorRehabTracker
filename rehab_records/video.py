@@ -125,6 +125,73 @@ def save_evidence(analysis, path):
             temporary.unlink(missing_ok=True)
 
 
+def extract_overlay_points(landmarks, exercise, side):
+    """Extract compact normalized [x, y] coordinates for the exercise's key joints."""
+    if not landmarks or len(landmarks) != 1:
+        return None
+    pose = landmarks[0]
+    if exercise == "trunk_side_bend":
+        joint_ids = TRUNK_POINTS
+    elif exercise == "elbow_flexion_extension":
+        joint_ids = ELBOW_POINTS.get(side, ())
+    else:
+        joint_ids = (23, 25, 27) if side == "left" else (24, 26, 28) if side == "right" else ()
+    if not joint_ids or len(pose) <= max(joint_ids):
+        return None
+    coords = []
+    any_valid = False
+    for index in joint_ids:
+        point = pose[index]
+        if point is not None and all(
+            value is not None and math.isfinite(value) and 0 <= value <= 1
+            for value in (point.x, point.y)
+        ):
+            coords.append([round(float(point.x), 4), round(float(point.y), 4)])
+            any_valid = True
+        else:
+            coords.append(None)
+    return coords if any_valid else None
+
+
+def draw_trace_overlay(cv2, frame, item, exercise):
+    """Draw saved pose joints, links, and angle HUD on a decoded review frame."""
+    height, width = frame.shape[:2]
+    angle = item.get("angle_deg")
+    points = item.get("points")
+    joint_name = {"knee_extension": "knee", "elbow_flexion_extension": "elbow", "trunk_side_bend": "trunk"}.get(exercise, "angle")
+    color = (40, 195, 65) if angle is not None else (0, 130, 255)
+    if isinstance(points, list):
+        pixels = []
+        for entry in points:
+            if isinstance(entry, (list, tuple)) and len(entry) == 2:
+                px = (int(round(entry[0] * width)), int(round(entry[1] * height)))
+                pixels.append(px)
+            else:
+                pixels.append(None)
+        if exercise == "trunk_side_bend" and len(pixels) == 4:
+            shoulders, hips = pixels[:2], pixels[2:]
+            connections = [(shoulders[0], shoulders[1]), (hips[0], hips[1]),
+                           (shoulders[0], hips[0]), (shoulders[1], hips[1])]
+            for start, end in connections:
+                if start is not None and end is not None:
+                    cv2.line(frame, start, end, color, 2)
+            if all(p is not None for p in pixels):
+                sc = ((shoulders[0][0] + shoulders[1][0]) // 2, (shoulders[0][1] + shoulders[1][1]) // 2)
+                hc = ((hips[0][0] + hips[1][0]) // 2, (hips[0][1] + hips[1][1]) // 2)
+                cv2.line(frame, hc, sc, (0, 220, 255) if angle is not None else (0, 130, 255), 3)
+        else:
+            for start, end in zip(pixels, pixels[1:]):
+                if start is not None and end is not None:
+                    cv2.line(frame, start, end, color, 3)
+        for px in pixels:
+            if px is not None:
+                cv2.circle(frame, px, 4, (0, 220, 255), -1)
+    measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
+    hud = f"{item['time_ms']/1000:.2f}s  {measurement}"
+    cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (15, 25, 35), 3)
+    cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 255), 1)
+
+
 def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name):
     height, width = frame.shape[:2]
     if len(landmarks) == 1 and len(landmarks[0]) > max(joint_ids):
@@ -236,7 +303,11 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None
                 phase = counter.step(timestamp, angle, reason)
-                trace.append(dict(time_ms=timestamp, angle_deg=angle, reason=None if angle is not None else reason, phase=phase))
+                trace.append(dict(
+                    time_ms=timestamp, angle_deg=angle,
+                    reason=None if angle is not None else reason, phase=phase,
+                    points=extract_overlay_points(landmarks, exercise, side),
+                ))
                 decoded += 1
                 last_ms = timestamp
                 if progress is not None and (time.monotonic() - last_preview >= .15):

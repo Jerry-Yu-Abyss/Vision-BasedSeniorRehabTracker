@@ -155,6 +155,27 @@ class TrendGuiTests(unittest.TestCase):
             self.assertGreater(self.app.trend.count_canvas.winfo_height(), 80)
             self.assertGreater(self.app.trend.rom_canvas.winfo_height(), 80)
 
+    def test_switching_exercise_auto_picks_populated_side_and_manual_empty_side_hints(self):
+        self.wait_viewer()
+        elbow_left = make_record("elbow-l1", started_at="2026-12-09T10:00:00+08:00",
+                                 exercise="elbow_flexion_extension", sides=["left"],
+                                 complete=5, gap=0, min_angle=60.0, max_angle=165.0, rom=105.0)
+        self.app.viewer.accept_live(VideoAnalysis(elbow_left, {"source_label": "即時鏡頭 1"}, []))
+        trend = self.app.trend
+        # Currently viewing knee_extension right -> switch exercise to elbow -> auto-picks left!
+        self.assertEqual(trend.side_var.get(), "本人右側")
+        trend.exercise_var.set(EXERCISE_NAMES["elbow_flexion_extension"])
+        trend.on_exercise_changed()
+        self.assertEqual(trend.side_var.get(), "本人左側")
+        self.assertEqual(len(trend.points), 1)
+
+        # Manual switch to empty right side stays on right and hints that left has data.
+        trend.side_var.set("本人右側")
+        trend.refresh()
+        self.assertEqual(trend.side_var.get(), "本人右側")
+        self.assertEqual(len(trend.points), 0)
+        self.assertIn("本人左側", trend.headline_var.get())
+
 
 if __name__ == "__main__":
     unittest.main()

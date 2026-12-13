@@ -26,7 +26,7 @@ from .elbow import ELBOW_COUNTER_VERSION, ELBOW_POINTS, ElbowCounter, ElbowSetti
 from .knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings
 from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings
 from .video import (MODEL_PATH, MODEL_URL, VideoAnalysis, create_pose_detector,
-                    file_sha256, load_pose_runtime, measure_pose)
+                    extract_overlay_points, file_sha256, load_pose_runtime, measure_pose)
 
 BACKENDS = ("MSMF", "DSHOW") if sys.platform == "win32" else ("AUTO",)
 LIVE_EXERCISES = ("knee_extension", "elbow_flexion_extension", "trunk_side_bend")
@@ -265,8 +265,11 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                 angle = smoother.push(angle)
                 phase = counter.step(timestamp, angle, reason)
                 if record_video:
-                    trace.append(dict(time_ms=timestamp, angle_deg=angle,
-                                      reason=None if angle is not None else reason, phase=phase))
+                    trace.append(dict(
+                        time_ms=timestamp, angle_deg=angle,
+                        reason=None if angle is not None else reason, phase=phase,
+                        points=extract_overlay_points(landmarks, exercise, side),
+                    ))
                 frames += 1
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None

@@ -130,13 +130,15 @@ class TrendView(ttk.Frame):
             ttk.Label(controls, text=label).grid(row=0, column=col, sticky="w")
             box = ttk.Combobox(controls, textvariable=var, values=values, state="readonly", width=width)
             box.grid(row=1, column=col, sticky="ew", padx=(0, 8), pady=(3, 0))
-            box.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
             if col == 0:
                 self.subject_box = box
+                box.bind("<<ComboboxSelected>>", lambda _event: self.on_subject_changed())
             elif col == 1:
                 self.exercise_box = box
+                box.bind("<<ComboboxSelected>>", lambda _event: self.on_exercise_changed())
             else:
                 self.side_box = box
+                box.bind("<<ComboboxSelected>>", lambda _event: self.refresh())
 
         self.jump_button = ttk.Button(controls, text="在紀錄頁檢視此場次", command=self.jump_to_selected, state="disabled")
         self.jump_button.grid(row=1, column=3, padx=(4, 0), pady=(3, 0))
@@ -189,13 +191,42 @@ class TrendView(ttk.Frame):
             self.side_var.set(SIDE_NAMES[latest["sides"][0]])
         self.refresh()
 
+    def on_subject_changed(self):
+        subject = self.subject_var.get()
+        exercise = EXERCISE_BY_LABEL.get(self.exercise_var.get(), "knee_extension")
+        side = SIDE_BY_LABEL.get(self.side_var.get(), "right")
+        if subject and not build_trend_series(self.records, subject_id=subject, exercise=exercise, side=side):
+            subject_records = [r for r in self.records if r["subject_id"] == subject]
+            if subject_records:
+                latest = max(subject_records, key=lambda r: (_timestamp(r["started_at"], "started_at"), r["record_id"]))
+                self.exercise_var.set(EXERCISE_NAMES[latest["exercise"]])
+                self.side_var.set(SIDE_NAMES[latest["sides"][0]])
+        self.refresh()
+
+    def on_exercise_changed(self):
+        subject = self.subject_var.get()
+        exercise = EXERCISE_BY_LABEL.get(self.exercise_var.get(), "knee_extension")
+        side = SIDE_BY_LABEL.get(self.side_var.get(), "right")
+        if subject and not build_trend_series(self.records, subject_id=subject, exercise=exercise, side=side):
+            other = "left" if side == "right" else "right"
+            if build_trend_series(self.records, subject_id=subject, exercise=exercise, side=other):
+                self.side_var.set(SIDE_NAMES[other])
+        self.refresh()
+
     def refresh(self):
         subject = self.subject_var.get()
         exercise = EXERCISE_BY_LABEL.get(self.exercise_var.get(), "knee_extension")
         side = SIDE_BY_LABEL.get(self.side_var.get(), "right")
         self.points = build_trend_series(self.records, subject_id=subject, exercise=exercise, side=side) if subject else []
         summary = summarize_trend(self.points)
-        self.headline_var.set(summary["headline"])
+        headline = summary["headline"]
+        if not self.points and subject:
+            other = "left" if side == "right" else "right"
+            other_points = build_trend_series(self.records, subject_id=subject, exercise=exercise, side=other)
+            if other_points:
+                headline = (f"目前條件（{EXERCISE_NAMES[exercise]}／{SIDE_NAMES[side]}）尚無紀錄；"
+                            f"此動作在「{SIDE_NAMES[other]}」有 {len(other_points)} 筆紀錄，可切換側別查看。")
+        self.headline_var.set(headline)
         self.warning_var.set(summary["warning"])
         self.selected_index = len(self.points) - 1 if self.points else None
         self._update_inspect_text()

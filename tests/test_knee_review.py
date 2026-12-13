@@ -151,5 +151,26 @@ class ReviewVideoTests(unittest.TestCase):
         view.pause()
         self.assertFalse(view.playing)
 
+    def test_decoder_draws_pose_overlay_and_respects_toggle(self):
+        analysis = deepcopy(self.analysis)
+        analysis.trace[0]["points"] = [[0.25, 0.3], [0.5, 0.5], [0.75, 0.5]]
+        validate_analysis(analysis)
+        decoder = ReviewDecoder(analysis, self.path)
+        try:
+            self.assertEqual(decoder.results.get(timeout=5)[0], "ready")
+            decoder.request(1, 0, show_overlay=True)
+            _, (_, _, png_on) = decoder.results.get(timeout=5)
+            decoder.request(2, 0, show_overlay=False)
+            _, (_, _, png_off) = decoder.results.get(timeout=5)
+            self.assertNotEqual(png_on, png_off)
+        finally:
+            decoder.stop.set()
+            decoder.thread.join(timeout=3)
+
+        bad = deepcopy(analysis)
+        bad.trace[0]["points"] = [[1.5, 0.2]]
+        with self.assertRaisesRegex(ValueError, "points"):
+            validate_analysis(bad)
+
 
 if __name__=='__main__':unittest.main()
