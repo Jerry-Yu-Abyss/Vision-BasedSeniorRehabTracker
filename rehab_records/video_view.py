@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from .elbow import ElbowSettings
-from .gui import SIDE_NAMES, format_trunk_angle
+from .gui import SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .knee import KneeSettings
 from .trunk import TrunkSettings
 from .video import AnalysisCancelled, analyse_video, save_evidence
@@ -335,3 +335,4 @@ class VideoDialog(tk.Toplevel):
             if window.winfo_exists():window.close()
         self.after_cancel(self.poll_id)
         self.destroy()
+        release_tk_vars(self)

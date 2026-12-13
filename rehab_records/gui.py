@@ -6,6 +6,7 @@ import queue
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+import weakref
 
 from . import RecordStore, export_records, load_records, validate_records
 
@@ -42,6 +43,32 @@ def format_trunk_angle(angle):
     return f"{SIDE_NAMES['left' if angle > 0 else 'right']} {abs(angle):.1f}°"
 
 
+def release_tk_vars(*objects, release_root=False):
+    """Drop Tk references on the UI thread after destroy to prevent off-thread GC stalls/aborts."""
+    tk_types = (tk.Variable, tk.Misc, tk.Image)
+    for obj in objects:
+        if obj is None:
+            continue
+        if release_root:
+            node = obj
+            while isinstance(node, tk.Misc):
+                parent = getattr(node, "master", None)
+                if getattr(node, "tk", None) is not None:
+                    node.tk = None
+                if parent is not None:
+                    node.master = None
+                node = parent
+        for name, value in list(vars(obj).items()):
+            if name in ("tk", "_w", "master"):
+                continue
+            if isinstance(value, tk_types):
+                setattr(obj, name, None)
+            elif isinstance(value, dict) and any(isinstance(item, tk_types) for item in value.values()):
+                value.clear()
+            elif isinstance(value, list) and any(isinstance(item, tk_types) for item in value):
+                value.clear()
+
+
 class RecordViewer(ttk.Frame):
     def __init__(self, root, parent=None, store=None):
         super().__init__(parent if parent is not None else root, padding=10)
@@ -56,7 +83,10 @@ class RecordViewer(ttk.Frame):
         self.dev_visible = False
         self.session_analyses = {}
         self.review_windows = []
+        self._dialogs = weakref.WeakSet()
         self.on_records_changed = None
+        self._worker = None
+        self._task_callback = None
         self.results = queue.Queue()
         self.pack(fill="both", expand=True)
         root.title("復健動作紀錄｜影片驗證版")
@@ -184,7 +214,16 @@ class RecordViewer(ttk.Frame):
                 window.close()
         self.closed = True
         self.root.after_cancel(self.poll_id)
-        self.root.destroy()
+        worker = self._worker
+        self._worker = None
+        self._task_callback = None
+        self.on_records_changed = None
+        root = self.root
+        dialogs = list(self._dialogs)
+        if worker is not None and worker.is_alive():
+            worker.join(timeout=2.0)
+        root.destroy()
+        release_tk_vars(self, root, *dialogs, release_root=True)
 
     def task(self, operation, success, message):
         if self.busy:
@@ -193,25 +232,31 @@ class RecordViewer(ttk.Frame):
             self.feedback.set("請先停止即時分析，再讀寫紀錄。")
             return
         self.busy = True
+        self._task_callback = success
         for button in (self.open_button, self.demo_button, self.export_button, self.store_button):
             if button is not None:
                 button.configure(state="disabled")
         self.feedback.set(message)
         self.feedback_label.configure(foreground="#586b7c")
+        results = self.results
 
         def worker():
             try:
-                self.results.put((success, operation(), None))
+                results.put((operation(), None))
             except Exception as error:
-                self.results.put((success, None, str(error)))
-        threading.Thread(target=worker, daemon=True).start()
+                results.put((None, str(error)))
+        self._worker = threading.Thread(target=worker, daemon=True)
+        self._worker.start()
 
     def poll(self):
         try:
-            success, result, error = self.results.get_nowait()
+            result, error = self.results.get_nowait()
         except queue.Empty:
             pass
         else:
+            success = self._task_callback
+            self._task_callback = None
+            self._worker = None
             self.busy = False
             self.open_button.configure(state="normal")
             self.demo_button.configure(state="normal")
@@ -220,7 +265,7 @@ class RecordViewer(ttk.Frame):
             if error is not None:
                 self.feedback.set(f"操作失敗：{error}。原有紀錄已保留，可重新選擇檔案。")
                 self.feedback_label.configure(foreground="#b32d2e")
-            else:
+            elif success is not None:
                 success(result)
             self.export_button.configure(state="normal" if self.visible else "disabled")
         if not self.closed:
@@ -249,7 +294,8 @@ class RecordViewer(ttk.Frame):
             return
         if not self._confirm_replace_unsaved():
             return
-        self.task(self.store.load_all, self._apply_store_records, "正在載入本機紀錄庫…")
+        store = self.store
+        self.task(store.load_all, self._apply_store_records, "正在載入本機紀錄庫…")
 
     def _apply_store_records(self, records):
         self.viewing_store = True
@@ -278,6 +324,7 @@ class RecordViewer(ttk.Frame):
             return
         from .video_view import VideoDialog
         self.video_dialog = VideoDialog(self.root, self.accept_video, exercise=exercise)
+        self._dialogs.add(self.video_dialog)
         return self.video_dialog
 
     def open_live(self, *, exercise="knee_extension"):
@@ -298,6 +345,7 @@ class RecordViewer(ttk.Frame):
         save_dir = self.store.sessions_dir if self.store is not None else None
         self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy,
                                       exercise=exercise, save_video_dir=save_dir)
+        self._dialogs.add(self.live_dialog)
         return self.live_dialog
 
     def _can_review_record(self, record_id):
@@ -330,7 +378,9 @@ class RecordViewer(ttk.Frame):
             self.feedback.set("此筆紀錄沒有對應的影片與逐格證據，無法同步回看。")
             return
         from .review import ReviewWindow
-        self.review_windows.append(ReviewWindow(self.root, analysis=analysis, video_path=video_path))
+        window = ReviewWindow(self.root, analysis=analysis, video_path=video_path)
+        self.review_windows.append(window)
+        self._dialogs.add(window)
 
     def _accept_analysis(self, result, source_label, prefix):
         record = result.record

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from . import validate_record
 from .contract import _timestamp
-from .gui import EXERCISE_NAMES, RecordViewer
+from .gui import EXERCISE_NAMES, RecordViewer, release_tk_vars
 from .trend_view import TrendView
 
 
@@ -307,4 +307,10 @@ class RehabMVP:
         self.viewer.focus_record(record_id)
 
     def close(self):
+        trend = self.trend
         self.viewer.close()
+        if self.viewer.closed:
+            self.viewer.on_records_changed = None
+            if trend is not None:
+                trend.on_select_record = None
+            release_tk_vars(trend, self, release_root=True)

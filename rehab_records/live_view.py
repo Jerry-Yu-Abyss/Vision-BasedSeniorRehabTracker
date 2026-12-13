@@ -7,7 +7,7 @@ from tkinter import ttk
 
 from .camo_launcher import launch_camo
 from .elbow import ElbowSettings
-from .gui import SIDE_NAMES, format_trunk_angle
+from .gui import SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .knee import KneeSettings
 from .live import BACKENDS, CameraSession, LIVE_EXERCISES, validate_camera_input
 from .trunk import TrunkSettings
@@ -332,6 +332,7 @@ class LiveDialog(tk.Toplevel):
                         self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
         if self.closing and not self.running:
             self.destroy()
+            release_tk_vars(self)
             return
         self.poll_id = self.after(60, self.poll)
 
@@ -351,3 +352,4 @@ class LiveDialog(tk.Toplevel):
                 window.close()
         self.after_cancel(self.poll_id)
         self.destroy()
+        release_tk_vars(self)

@@ -1,7 +1,9 @@
 """Tests for Step 4 cross-day count & ROM trends, gap warnings, and auto-refresh."""
 
+import gc
 from pathlib import Path
 import tempfile
+import threading
 import time
 import tkinter as tk
 import unittest
@@ -175,6 +177,26 @@ class TrendGuiTests(unittest.TestCase):
         self.assertEqual(trend.side_var.get(), "本人右側")
         self.assertEqual(len(trend.points), 0)
         self.assertIn("本人左側", trend.headline_var.get())
+
+    def test_close_releases_tk_objects_before_worker_gc(self):
+        self.wait_viewer()
+        # Close a secondary app and verify worker-thread GC does not stall on lingering Tk objects.
+        root2 = tk.Tk()
+        root2.withdraw()
+        app2 = RehabMVP(root2, store=self.store)
+        deadline = time.monotonic() + 5
+        while app2.viewer.busy and time.monotonic() < deadline:
+            root2.update()
+            time.sleep(0.01)
+        self.assertFalse(app2.viewer.busy)
+        app2.close()
+        del app2, root2
+        started = time.monotonic()
+        worker = threading.Thread(target=gc.collect)
+        worker.start()
+        worker.join(timeout=2.0)
+        self.assertFalse(worker.is_alive())
+        self.assertLess(time.monotonic() - started, 1.0)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import validate_record
-from .gui import EXERCISE_NAMES, REASON_NAMES, SIDE_NAMES, format_trunk_angle
+from .gui import EXERCISE_NAMES, REASON_NAMES, SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .video import VideoAnalysis, draw_trace_overlay, file_sha256
 
 
@@ -378,3 +378,4 @@ class ReviewWindow(tk.Toplevel):
         if self.decoder is not None:self.decoder.stop.set()
         self.after_cancel(self.poll_id)
         self.destroy()
+        release_tk_vars(self)
