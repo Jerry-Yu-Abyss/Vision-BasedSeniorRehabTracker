@@ -56,6 +56,7 @@ class RecordViewer(ttk.Frame):
         self.dev_visible = False
         self.session_analyses = {}
         self.review_windows = []
+        self.on_records_changed = None
         self.results = queue.Queue()
         self.pack(fill="both", expand=True)
         root.title("復健動作紀錄｜影片驗證版")
@@ -407,8 +408,27 @@ class RecordViewer(ttk.Frame):
         for key, values in options.items():
             self.boxes[key].configure(values=[ALL, *values])
         self.reset_filters()
+        if self.on_records_changed is not None:
+            self.on_records_changed(self.records)
         self.feedback.set(f"已載入 {len(records)} 筆紀錄，格式驗證通過。")
         self.feedback_label.configure(foreground="#116d78")
+
+    def focus_record(self, record_id):
+        """Select a specific record by ID in the table, clearing filters if needed."""
+        for index, record in enumerate(self.visible):
+            if record["record_id"] == record_id:
+                self.table.selection_set(str(index))
+                self.table.see(str(index))
+                self.show_selection()
+                return True
+        self.reset_filters()
+        for index, record in enumerate(self.visible):
+            if record["record_id"] == record_id:
+                self.table.selection_set(str(index))
+                self.table.see(str(index))
+                self.show_selection()
+                return True
+        return False
 
     def reset_filters(self):
         for variable in self.filters.values():

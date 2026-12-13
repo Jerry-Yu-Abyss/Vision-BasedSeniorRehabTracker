@@ -8,6 +8,7 @@ from uuid import uuid4
 from . import validate_record
 from .contract import _timestamp
 from .gui import EXERCISE_NAMES, RecordViewer
+from .trend_view import TrendView
 
 
 GUIDES = {
@@ -86,10 +87,16 @@ class RehabMVP:
         self.notebook.pack(fill="both", expand=True, padx=12, pady=12)
         self.preparation = ttk.Frame(self.notebook, padding=20)
         history = ttk.Frame(self.notebook)
+        trend_tab = ttk.Frame(self.notebook)
         self.notebook.add(self.preparation, text="  01  開始紀錄  ")
         self.notebook.add(history, text="  02  紀錄與小結  ")
+        self.notebook.add(trend_tab, text="  03  跨日趨勢  ")
         self.history = history
+        self.trend_tab = trend_tab
         self.viewer = RecordViewer(root, parent=history, store=store)
+        self.trend = TrendView(trend_tab, on_select_record=self.open_record_in_history)
+        self.trend.pack(fill="both", expand=True)
+        self.viewer.on_records_changed = self.trend.set_records
         root.title("高齡者復健動作紀錄｜Tkinter MVP")
         root.geometry(f"{min(1180, root.winfo_screenwidth()-60)}x{min(820, root.winfo_screenheight()-100)}")
         root.minsize(940, 680)
@@ -294,6 +301,10 @@ class RehabMVP:
         guide = ("請核對正面取景、雙肩雙髖與鏡像設定後再開始。" if exercise == "trunk_side_bend"
                  else "請核對單人側拍取景與本人活動側後再開始。")
         self.message.set(f"已開啟 Camo 即時{dialog.exercise_label}。{guide}停止後到紀錄頁查看。")
+
+    def open_record_in_history(self, record_id):
+        self.notebook.select(self.history)
+        self.viewer.focus_record(record_id)
 
     def close(self):
         self.viewer.close()
