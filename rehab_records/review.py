@@ -13,6 +13,7 @@ from tkinter import ttk
 from . import validate_record
 from .gui import EXERCISE_NAMES, REASON_NAMES, SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .video import VideoAnalysis, draw_trace_overlay, file_sha256
+from .pose_overlay import POSE_LEGEND, POSE_POINT_COUNT
 
 
 def validate_analysis(analysis):
@@ -37,16 +38,20 @@ def validate_analysis(analysis):
             raise ValueError(f"trace[{index}] 角度無效")
         if not isinstance(item.get('phase'),str):
             raise ValueError(f"trace[{index}] 缺少階段文字")
-        pts = item.get('points')
-        if pts is not None:
-            if not isinstance(pts, list) or not (1 <= len(pts) <= 6):
-                raise ValueError(f"trace[{index}] points 格式無效")
+        for field in ('points', 'pose_points'):
+            pts = item.get(field)
+            if pts is None:
+                continue
+            if not isinstance(pts, list) or not (
+                len(pts) == POSE_POINT_COUNT if field == 'pose_points' else 1 <= len(pts) <= 6
+            ):
+                raise ValueError(f"trace[{index}] {field} 格式無效")
             for entry in pts:
                 if entry is not None and (
                     not isinstance(entry, (list, tuple)) or len(entry) != 2
                     or not all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 1 for v in entry)
                 ):
-                    raise ValueError(f"trace[{index}] points 座標無效")
+                    raise ValueError(f"trace[{index}] {field} 座標無效")
         previous=timestamp
 
 
@@ -112,6 +117,8 @@ class ReviewDecoder:
             self.emit(('ready',None))
             next_index=-1
             exercise = self.analysis.record['exercise']
+            sides = self.analysis.record['sides']
+            side = sides[0] if len(sides) == 1 else None
             while not self.stop.is_set():
                 try:sequence,index,show_overlay=self.requests.get(timeout=.1)
                 except queue.Empty:continue
@@ -129,7 +136,7 @@ class ReviewDecoder:
                 scale=min(720/w,240/h,1)
                 frame=cv2.resize(frame,(max(1,round(w*scale)),max(1,round(h*scale))))
                 if show_overlay:
-                    draw_trace_overlay(cv2, frame, self.analysis.trace[index], exercise)
+                    draw_trace_overlay(cv2, frame, self.analysis.trace[index], exercise, side=side)
                 png=cv2.imencode('.png',frame)[1].tobytes()
                 self.emit(('frame',(sequence,index,png)))
         except Exception as error:
@@ -161,6 +168,7 @@ class ReviewWindow(tk.Toplevel):
         ttk.Label(body,textvariable=self.info,wraplength=930).pack(anchor='w',pady=4)
         self.preview=ttk.Label(body,anchor='center',text="載入中（回看不播放音訊）")
         self.preview.pack(fill='both',expand=True)
+        ttk.Label(body, text=POSE_LEGEND, anchor='center').pack(fill='x')
         controls=ttk.Frame(body)
         controls.pack(fill='x',pady=4)
         self.play_button=ttk.Button(controls,text='播放',command=self.toggle,state='disabled')
@@ -239,6 +247,8 @@ class ReviewWindow(tk.Toplevel):
                     version=self.analysis.metadata.get('counter_version','舊版未標記')
                     exercise = EXERCISE_NAMES[self.analysis.record['exercise']]
                     self.info.set(f"{self.analysis.metadata.get('video_filename','原影片')} ｜ {exercise} ｜ 影片雜湊符合 ｜ 計次版本 {version}")
+                    if any('pose_points' not in item and 'points' not in item for item in self.analysis.trace):
+                        self.info.set(self.info.get() + "\n部分影格未保存姿態點，僅顯示可用標註。")
                     self.request(0)
                 elif kind=='error':
                     self.pause()

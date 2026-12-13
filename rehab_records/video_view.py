@@ -10,6 +10,7 @@ from tkinter import filedialog, ttk
 from .elbow import ElbowSettings
 from .gui import SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .knee import KneeSettings
+from .pose_overlay import POSE_LEGEND
 from .trunk import TrunkSettings
 from .video import AnalysisCancelled, analyse_video, save_evidence
 
@@ -150,9 +151,9 @@ class VideoDialog(tk.Toplevel):
         self.evidence_button = ttk.Button(actions, text="儲存分析證據…", command=self.save_evidence, state="disabled")
         self.evidence_button.pack(side="right")
 
-        overlay = "肩部與髖部中點連線" if self.is_trunk else f"{joints.replace('、', '－')}連線"
-        self.preview = ttk.Label(body, text=f"分析時顯示影片與{overlay}", anchor="center")
+        self.preview = ttk.Label(body, text="分析時顯示影片與復健部位骨架", anchor="center")
         self.preview.pack(fill="both", expand=True, pady=8)
+        ttk.Label(body, text=POSE_LEGEND, anchor='center').pack(fill='x')
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
 

@@ -25,6 +25,7 @@ from . import SCHEMA_VERSION, validate_record
 from .elbow import ELBOW_COUNTER_VERSION, ELBOW_POINTS, ElbowCounter, ElbowSettings
 from .knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings
 from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings
+from .pose_overlay import draw_pose_points, extract_pose_points
 from .video import (MODEL_PATH, MODEL_URL, VideoAnalysis, create_pose_detector,
                     extract_overlay_points, file_sha256, load_pose_runtime, measure_pose)
 
@@ -112,7 +113,11 @@ class FrameHealth:
             self.black_since = None
 
 
-def draw_pose(cv2, frame, landmarks, visibility, side=None, *, exercise="knee_extension", valid=True):
+def draw_pose(cv2, frame, landmarks, visibility, side=None, *, exercise="knee_extension", valid=True, full_body=False):
+    # Keep the focused overlay API available; training previews use the full pose.
+    if full_body:
+        draw_pose_points(cv2, frame, extract_pose_points(landmarks, visibility), exercise, valid=valid, side=side)
+        return
     if len(landmarks) != 1:
         return
     height, width = frame.shape[:2]
@@ -269,16 +274,18 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                         time_ms=timestamp, angle_deg=angle,
                         reason=None if angle is not None else reason, phase=phase,
                         points=extract_overlay_points(landmarks, exercise, side),
+                        pose_points=extract_pose_points(landmarks, settings.visibility),
                     ))
                 frames += 1
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None
                 last_ms = timestamp
                 if progress is not None and time.monotonic() - preview_at >= .15:
-                    draw_pose(cv2, frame, landmarks, settings.visibility, side, exercise=exercise, valid=angle is not None)
                     h, w = frame.shape[:2]
                     scale = min(720 / w, 360 / h, 1)
                     thumb = cv2.resize(frame, (max(1, round(w * scale)), max(1, round(h * scale))))
+                    draw_pose(cv2, thumb, landmarks, settings.visibility, side, exercise=exercise,
+                              valid=angle is not None, full_body=True)
                     ok, png = cv2.imencode(".png", thumb)
                     if not ok:
                         raise RuntimeError("無法產生鏡頭預覽")

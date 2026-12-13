@@ -10,6 +10,7 @@ from .elbow import ElbowSettings
 from .gui import SIDE_NAMES, format_trunk_angle, release_tk_vars
 from .knee import KneeSettings
 from .live import BACKENDS, CameraSession, LIVE_EXERCISES, validate_camera_input
+from .pose_overlay import POSE_LEGEND
 from .trunk import TrunkSettings
 
 LIVE_SIDES = {"本人左側": "left", "本人右側": "right"}
@@ -181,8 +182,9 @@ class LiveDialog(tk.Toplevel):
         self.cancel_button.pack(side="left")
         self.review_button = ttk.Button(actions, text="同步回看", command=self.review, state="disabled")
         self.review_button.pack(side="right")
-        self.preview = ttk.Label(body, text="手機畫面與可見姿態骨架將顯示於此", anchor="center")
+        self.preview = ttk.Label(body, text="手機畫面與復健部位骨架將顯示於此", anchor="center")
         self.preview.pack(fill="both", expand=True, pady=8)
+        ttk.Label(body, text=POSE_LEGEND, anchor='center').pack(fill='x')
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
 

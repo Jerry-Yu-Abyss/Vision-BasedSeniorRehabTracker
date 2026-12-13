@@ -19,6 +19,7 @@ from .knee import (
     leg_is_near_vertical, pose_upright,
 )
 from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings, trunk_measurement
+from .pose_overlay import KEY_POINT_COLOR, draw_pose_points, extract_pose_points
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / ".models/pose-landmarker-full/pose_landmarker_full.task"
@@ -153,14 +154,16 @@ def extract_overlay_points(landmarks, exercise, side):
     return coords if any_valid else None
 
 
-def draw_trace_overlay(cv2, frame, item, exercise):
+def draw_trace_overlay(cv2, frame, item, exercise, *, side=None):
     """Draw saved pose joints, links, and angle HUD on a decoded review frame."""
     height, width = frame.shape[:2]
     angle = item.get("angle_deg")
     points = item.get("points")
     joint_name = {"knee_extension": "knee", "elbow_flexion_extension": "elbow", "trunk_side_bend": "trunk"}.get(exercise, "angle")
     color = (40, 195, 65) if angle is not None else (0, 130, 255)
-    if isinstance(points, list):
+    if "pose_points" in item:
+        draw_pose_points(cv2, frame, item["pose_points"], exercise, valid=angle is not None, side=side)
+    elif isinstance(points, list):
         pixels = []
         for entry in points:
             if isinstance(entry, (list, tuple)) and len(entry) == 2:
@@ -185,44 +188,18 @@ def draw_trace_overlay(cv2, frame, item, exercise):
                     cv2.line(frame, start, end, color, 3)
         for px in pixels:
             if px is not None:
-                cv2.circle(frame, px, 4, (0, 220, 255), -1)
+                cv2.circle(frame, px, 6, KEY_POINT_COLOR, -1)
     measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
     hud = f"{item['time_ms']/1000:.2f}s  {measurement}"
     cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (15, 25, 35), 3)
     cv2.putText(frame, hud, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 255), 1)
 
 
-def _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name):
+def _preview_image(cv2, frame, points, angle, timestamp, exercise, *, side=None):
     height, width = frame.shape[:2]
-    if len(landmarks) == 1 and len(landmarks[0]) > max(joint_ids):
-        positions = []
-        for index in joint_ids:
-            point = landmarks[0][index]
-            if point is None or not all(value is not None and math.isfinite(value) and 0 <= value <= 1
-                                        for value in (point.x, point.y)):
-                positions.append(None)
-                continue
-            position = (int(point.x * width), int(point.y * height))
-            positions.append(position)
-            cv2.circle(frame, position, 5, (0, 220, 255), -1)
-        color = (40, 180, 60) if angle is not None else (0, 130, 255)
-        connections = list(zip(positions, positions[1:]))
-        if joint_name == "trunk":
-            shoulders = positions[:2]
-            hips = positions[2:]
-            connections = [tuple(shoulders), tuple(hips)]
-            if all(point is not None for point in positions):
-                shoulder_center = tuple((a + b) // 2 for a, b in zip(*shoulders))
-                hip_center = tuple((a + b) // 2 for a, b in zip(*hips))
-                connections.append((shoulder_center, hip_center))
-        for start, end in connections:
-            if start is not None and end is not None:
-                cv2.line(frame, start, end, color, 3)
-    measurement = f"{joint_name}={angle:.1f}" if angle is not None else "unavailable"
-    cv2.putText(frame, f"{timestamp/1000:.2f}s  {measurement}",
-                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .65, (0, 220, 255), 2)
     scale = min(600 / width, 260 / height, 1)
     thumb = cv2.resize(frame, (max(1, round(width * scale)), max(1, round(height * scale))))
+    draw_trace_overlay(cv2, thumb, dict(pose_points=points, angle_deg=angle, time_ms=timestamp), exercise, side=side)
     return cv2.imencode(".png", thumb)[1].tobytes()
 
 
@@ -239,24 +216,21 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
         if not isinstance(settings, TrunkSettings):
             raise ValueError("軀幹側彎影片須使用側彎角設定")
         counter = TrunkCounter(settings)
-        counter_version, joint_name = TRUNK_COUNTER_VERSION, "trunk"
-        joint_ids = TRUNK_POINTS
+        counter_version = TRUNK_COUNTER_VERSION
         angle_definition = "2D pixel hip-midpoint to shoulder-midpoint from vertical, degrees (+left, -right)"
     elif exercise == "elbow_flexion_extension":
         settings = ElbowSettings() if settings is None else settings
         if not isinstance(settings, ElbowSettings):
             raise ValueError("屈伸肘影片須使用肘角設定")
         counter = ElbowCounter(side, settings)
-        counter_version, joint_name = ELBOW_COUNTER_VERSION, "elbow"
-        joint_ids = ELBOW_POINTS[side]
+        counter_version = ELBOW_COUNTER_VERSION
         angle_definition = "2D pixel shoulder-elbow-wrist inner angle; degrees"
     else:
         settings = settings or KneeSettings()
         if isinstance(settings, (ElbowSettings, TrunkSettings)):
             raise ValueError("伸膝影片須使用膝角設定")
         counter = KneeCounter(side, settings)
-        counter_version, joint_name = COUNTER_VERSION, "knee"
-        joint_ids = (23, 25, 27) if side == "left" else (24, 26, 28)
+        counter_version = COUNTER_VERSION
         angle_definition = "2D pixel hip-knee-ankle inner angle; degrees"
     path = Path(path)
     if not path.is_file():
@@ -307,11 +281,12 @@ def analyse_video(path, *, side, subject_id, settings=None, started_at=None,
                     time_ms=timestamp, angle_deg=angle,
                     reason=None if angle is not None else reason, phase=phase,
                     points=extract_overlay_points(landmarks, exercise, side),
+                    pose_points=extract_pose_points(landmarks, settings.visibility),
                 ))
                 decoded += 1
                 last_ms = timestamp
                 if progress is not None and (time.monotonic() - last_preview >= .15):
-                    png = _preview_image(cv2, frame, landmarks, joint_ids, angle, timestamp, joint_name)
+                    png = _preview_image(cv2, frame, trace[-1]['pose_points'], angle, timestamp, exercise, side=side)
                     progress(dict(frame=decoded,total=total,time_ms=timestamp,phase=phase,angle=angle,png=png))
                     last_preview=time.monotonic()
         if not decoded:
