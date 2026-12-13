@@ -2,13 +2,16 @@
 
 from datetime import date, datetime
 import json
+import math
 import os
 from pathlib import Path
 import re
 import tempfile
 
 
-SCHEMA_VERSION = "0.1.0-draft"
+LEGACY_SCHEMA_VERSION = "0.1.0-draft"
+SCHEMA_VERSION = "0.2.0-draft"
+SUPPORTED_SCHEMA_VERSIONS = (LEGACY_SCHEMA_VERSION, SCHEMA_VERSION)
 EXERCISES = ("knee_extension", "elbow_flexion_extension", "trunk_side_bend")
 SIDES = ("left", "right")
 STATUSES = ("ok", "limited", "no_detection", "failed", "cancelled")
@@ -63,6 +66,12 @@ def _timestamp(value, path):
     return parsed
 
 
+def _angle_value(value, path, upper):
+    _require(type(value) in (int, float) and math.isfinite(value) and 0 <= value <= upper,
+             path, f"必須是 0–{upper} 之間的有限數值（不可使用布林值）")
+    return float(value)
+
+
 def validate_record(record, *, path="record"):
     """Raise RecordValidationError for an invalid record; never repair counts."""
     _object(record, (
@@ -70,7 +79,8 @@ def validate_record(record, *, path="record"):
         "started_at", "exercise", "sides", "status", "duration_ms", "events",
         "summaries", "error",
     ), path)
-    _choice(record["schema_version"], (SCHEMA_VERSION,), f"{path}.schema_version")
+    _choice(record["schema_version"], SUPPORTED_SCHEMA_VERSIONS, f"{path}.schema_version")
+    is_v2 = record["schema_version"] == SCHEMA_VERSION
     for key in ("record_id", "session_id", "subject_id"):
         _text(record[key], f"{path}.{key}")
     source = record["source"]
@@ -144,10 +154,16 @@ def validate_record(record, *, path="record"):
     _require(isinstance(summaries, list) and len(summaries) == len(sides),
              f"{path}.summaries", "每個選定側別須有且只有一份小結")
     seen = set()
+    summary_fields = (
+        ("side", "confirmed_complete", "partial", "gap_segments", "actual_complete_total",
+         "min_angle_deg", "max_angle_deg", "rom_deg")
+        if is_v2 else
+        ("side", "confirmed_complete", "partial", "gap_segments", "actual_complete_total")
+    )
+    angle_upper = 90 if record["exercise"] == "trunk_side_bend" else 180
     for index, summary in enumerate(summaries):
         summary_path = f"{path}.summaries[{index}]"
-        _object(summary, ("side", "confirmed_complete", "partial", "gap_segments",
-                          "actual_complete_total"), summary_path)
+        _object(summary, summary_fields, summary_path)
         side = summary["side"]
         _choice(side, sides, f"{summary_path}.side")
         _require(side not in seen, f"{summary_path}.side", "側別小結不可重複")
@@ -165,6 +181,19 @@ def validate_record(record, *, path="record"):
             _integer(total, f"{summary_path}.actual_complete_total")
             _require(total == counts[side]["complete"],
                      f"{summary_path}.actual_complete_total", "無缺漏時須等於可確認完整次數")
+        if is_v2:
+            raw_angles = (summary["min_angle_deg"], summary["max_angle_deg"], summary["rom_deg"])
+            if all(value is None for value in raw_angles):
+                continue
+            _require(all(value is not None for value in raw_angles), summary_path,
+                     "min_angle_deg、max_angle_deg、rom_deg 須同時為數值或同時為 null")
+            min_deg = _angle_value(raw_angles[0], f"{summary_path}.min_angle_deg", angle_upper)
+            max_deg = _angle_value(raw_angles[1], f"{summary_path}.max_angle_deg", angle_upper)
+            rom_deg = _angle_value(raw_angles[2], f"{summary_path}.rom_deg", angle_upper)
+            _require(min_deg <= max_deg, f"{summary_path}.max_angle_deg",
+                     "max_angle_deg 不可小於 min_angle_deg")
+            _require(abs(rom_deg - (max_deg - min_deg)) <= 0.11, f"{summary_path}.rom_deg",
+                     "rom_deg 須等於 max_angle_deg - min_angle_deg（容許 0.1° 四捨五入誤差）")
 
 
 def validate_records(records):

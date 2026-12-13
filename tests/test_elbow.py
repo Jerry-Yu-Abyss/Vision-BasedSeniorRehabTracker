@@ -223,7 +223,8 @@ class VerifyElbowVideoTests(unittest.TestCase):
             status="ok",
             duration_ms=2100,
             events=[dict(kind="complete", side="left", start_ms=1000, end_ms=2000, reason=None)],
-            summaries=[dict(side="left", confirmed_complete=1, partial=0, gap_segments=0, actual_complete_total=1)],
+            summaries=[dict(side="left", confirmed_complete=1, partial=0, gap_segments=0, actual_complete_total=1,
+                            min_angle_deg=65.0, max_angle_deg=160.0, rom_deg=95.0)],
             error=None,
         )
         metadata = dict(

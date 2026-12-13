@@ -79,8 +79,9 @@ def demo_record(exercise, sides, subject, started_at, limited=True):
 
 
 class RehabMVP:
-    def __init__(self, root, path=None):
+    def __init__(self, root, path=None, store=None):
         self.root = root
+        self.store = store
         self.notebook = ttk.Notebook(root)
         self.notebook.pack(fill="both", expand=True, padx=12, pady=12)
         self.preparation = ttk.Frame(self.notebook, padding=20)
@@ -88,7 +89,7 @@ class RehabMVP:
         self.notebook.add(self.preparation, text="  01  開始紀錄  ")
         self.notebook.add(history, text="  02  紀錄與小結  ")
         self.history = history
-        self.viewer = RecordViewer(root, parent=history)
+        self.viewer = RecordViewer(root, parent=history, store=store)
         root.title("高齡者復健動作紀錄｜Tkinter MVP")
         root.geometry(f"{min(1180, root.winfo_screenwidth()-60)}x{min(820, root.winfo_screenheight()-100)}")
         root.minsize(940, 680)
@@ -97,6 +98,8 @@ class RehabMVP:
         if path:
             self.viewer.load_path(path)
             self.notebook.select(history)
+        elif store is not None:
+            self.viewer.load_store()
 
     def build_preparation(self):
         page = self.preparation

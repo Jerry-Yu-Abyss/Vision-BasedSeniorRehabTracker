@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import export_records, load_records, validate_records
+from . import RecordStore, export_records, load_records, validate_records
 
 
 EXERCISE_NAMES = {"knee_extension": "坐姿膝關節伸直",
@@ -29,6 +29,11 @@ def display_count(value):
     return "未知" if value is None else str(value)
 
 
+def display_rom(summary):
+    rom = summary.get("rom_deg")
+    return "未提供" if rom is None else f"{rom:.1f}°"
+
+
 def format_trunk_angle(angle):
     if angle is None:
         return "未知"
@@ -38,14 +43,16 @@ def format_trunk_angle(angle):
 
 
 class RecordViewer(ttk.Frame):
-    def __init__(self, root, parent=None):
+    def __init__(self, root, parent=None, store=None):
         super().__init__(parent if parent is not None else root, padding=10)
         self.root = root
+        self.store = store
         self.records = []
         self.visible = []
         self.busy = False
         self.closed = False
         self.has_unsaved_model_records = False
+        self.viewing_store = False
         self.dev_visible = False
         self.results = queue.Queue()
         self.pack(fill="both", expand=True)
@@ -64,6 +71,10 @@ class RecordViewer(ttk.Frame):
         ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x")
+        self.store_button = None
+        if self.store is not None:
+            self.store_button = ttk.Button(toolbar, text="回到本機庫", command=self.load_store)
+            self.store_button.pack(side="left", padx=(0, 6))
         self.open_button = ttk.Button(toolbar, text="開啟 JSON…", command=self.open_file)
         self.open_button.pack(side="left")
         self.dev_toggle = ttk.Button(toolbar, text="▶ 開發範例", command=self.toggle_dev_bar)
@@ -122,10 +133,11 @@ class RecordViewer(ttk.Frame):
         cards.pack(fill="x")
         self.metrics = {}
         for column, (key, title) in enumerate((("confirmed_complete", "可確認完整（次）"), ("partial", "部分完成（次）"),
-                                               ("gap_segments", "缺漏（段）"), ("actual_complete_total", "實際完整總數（次）"))):
+                                               ("gap_segments", "缺漏（段）"), ("actual_complete_total", "實際完整總數（次）"),
+                                               ("rom_deg", "活動度 ROM"))):
             cards.columnconfigure(column, weight=1)
             card = ttk.LabelFrame(cards, text=title, padding=6)
-            card.grid(row=0, column=column, sticky="nsew", padx=(0, 8))
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 6))
             self.metrics[key] = tk.StringVar(value="—")
             ttk.Label(card, textvariable=self.metrics[key], style="Metric.TLabel").pack(anchor="w")
         self.notice = tk.StringVar(value="")
@@ -173,8 +185,9 @@ class RecordViewer(ttk.Frame):
             self.feedback.set("請先停止即時分析，再讀寫紀錄。")
             return
         self.busy = True
-        for button in (self.open_button, self.demo_button, self.export_button):
-            button.configure(state="disabled")
+        for button in (self.open_button, self.demo_button, self.export_button, self.store_button):
+            if button is not None:
+                button.configure(state="disabled")
         self.feedback.set(message)
         self.feedback_label.configure(foreground="#586b7c")
 
@@ -194,6 +207,8 @@ class RecordViewer(ttk.Frame):
             self.busy = False
             self.open_button.configure(state="normal")
             self.demo_button.configure(state="normal")
+            if self.store_button is not None:
+                self.store_button.configure(state="normal")
             if error is not None:
                 self.feedback.set(f"操作失敗：{error}。原有紀錄已保留，可重新選擇檔案。")
                 self.feedback_label.configure(foreground="#b32d2e")
@@ -221,8 +236,23 @@ class RecordViewer(ttk.Frame):
             parent=self.root,
         ))
 
+    def load_store(self):
+        if self.store is None:
+            return
+        if not self._confirm_replace_unsaved():
+            return
+        self.task(self.store.load_all, self._apply_store_records, "正在載入本機紀錄庫…")
+
+    def _apply_store_records(self, records):
+        self.viewing_store = True
+        self.set_records(records, str(self.store.records_path), mark_saved=True, from_store=True)
+        if not records:
+            self.feedback.set("本機紀錄庫目前為空；開始分析後將自動保存於此。")
+
     def load_path(self, path):
-        self.task(lambda: load_records(path), lambda records: self.set_records(records, str(path), mark_saved=True), "正在載入並驗證資料…")
+        self.task(lambda: load_records(path),
+                  lambda records: self.set_records(records, str(path), mark_saved=True, from_store=False),
+                  "正在載入並驗證資料…")
 
     def open_video(self, *, exercise="knee_extension"):
         if self.busy:
@@ -260,23 +290,41 @@ class RecordViewer(ttk.Frame):
         self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy, exercise=exercise)
         return self.live_dialog
 
-    def accept_live(self, result):
-        self.set_records([*self.records, result.record], result.metadata['source_label'])
+    def _accept_analysis(self, result, source_label, prefix):
+        record = result.record
+        if self.store is not None:
+            try:
+                stored = self.store.append(record)
+            except (OSError, ValueError) as error:
+                self.set_records([*self.records, record], source_label, from_store=False)
+                self.has_unsaved_model_records = True
+                self.table.selection_set(str(len(self.visible) - 1))
+                self.table.see(str(len(self.visible) - 1))
+                self.show_selection()
+                self.feedback.set(f"{prefix}已加入清單，但自動保存至本機庫失敗：{error}；請改用匯出 JSON。")
+                self.feedback_label.configure(foreground="#b32d2e")
+                return
+            self.viewing_store = True
+            self.set_records(stored, str(self.store.records_path), mark_saved=True, from_store=True)
+            self.table.selection_set(str(len(self.visible) - 1))
+            self.table.see(str(len(self.visible) - 1))
+            self.show_selection()
+            self.feedback.set(f"{prefix}已自動保存至本機紀錄庫（共 {len(stored)} 筆）。")
+            self.feedback_label.configure(foreground="#116d78")
+            return
+        self.set_records([*self.records, record], source_label, from_store=False)
         self.has_unsaved_model_records = True
-        self.table.selection_set(str(len(self.visible)-1))
-        self.table.see(str(len(self.visible)-1))
+        self.table.selection_set(str(len(self.visible) - 1))
+        self.table.see(str(len(self.visible) - 1))
         self.show_selection()
+        self.feedback.set(f"{prefix}已加入清單；請核對結果，再匯出 JSON 保存。")
+
+    def accept_live(self, result):
         label = EXERCISE_NAMES.get(result.record['exercise'], "即時")
-        self.feedback.set(f"即時{label}分析已加入清單；請核對結果，再匯出 JSON 保存。")
+        self._accept_analysis(result, result.metadata['source_label'], f"即時{label}分析")
 
     def accept_video(self, result):
-        record = result.record
-        self.set_records([*self.records, record], result.metadata['video_filename'])
-        self.has_unsaved_model_records = True
-        self.table.selection_set(str(len(self.visible)-1))
-        self.table.see(str(len(self.visible)-1))
-        self.show_selection()
-        self.feedback.set("影片分析已加入清單；請核對結果，再匯出 JSON 保存。")
+        self._accept_analysis(result, result.metadata['video_filename'], "影片分析")
 
     def load_demo(self):
         if not self._confirm_replace_unsaved():
@@ -290,15 +338,19 @@ class RecordViewer(ttk.Frame):
         if path:
             self.load_path(path)
 
-    def set_records(self, records, source, *, mark_saved=False):
+    def set_records(self, records, source, *, mark_saved=False, from_store=False):
         validate_records(records)
         self.records = deepcopy(records)
+        self.viewing_store = from_store
         if mark_saved:
             self.has_unsaved_model_records = False
         kinds = {r["source"]["kind"] for r in records}
-        label = "合成示範資料，非真實辨識結果" if kinds == {"synthetic"} else "含模型來源紀錄，來源真實性須另外核對"
-        if not records:
-            label = "空白紀錄檔"
+        if from_store:
+            label = f"本機紀錄庫（自動保存，共 {len(records)} 筆）"
+        else:
+            label = "合成示範資料，非真實辨識結果" if kinds == {"synthetic"} else "含模型來源紀錄，來源真實性須另外核對"
+            if not records:
+                label = "空白紀錄檔"
         self.source.set(f"{label} ｜ {Path(source).name}")
         options = {
             "subject": sorted({r["subject_id"] for r in records}),
@@ -351,14 +403,24 @@ class RecordViewer(ttk.Frame):
             if summaries is not None:
                 summaries = [s for s in summaries if self.filters["side"].get() in (ALL, SIDE_NAMES[s["side"]])]
                 for key, variable in self.metrics.items():
-                    variable.set("／".join((("左 " if s["side"] == "left" else "右 ") if len(summaries) > 1 else "") + display_count(s[key]) for s in summaries))
+                    if key == "rom_deg":
+                        variable.set("／".join((("左 " if s["side"] == "left" else "右 ") if len(summaries) > 1 else "") + display_rom(s) for s in summaries))
+                    else:
+                        variable.set("／".join((("左 " if s["side"] == "left" else "右 ") if len(summaries) > 1 else "") + display_count(s[key]) for s in summaries))
                 if any(s["actual_complete_total"] is None for s in summaries):
                     self.notice.set("有無法判定片段；實際完整總數未知，不能據此認定次數減少。")
             else:
                 self.notice.set("本筆沒有有效小結；「—」表示未提供結果，不代表正常零次。")
-            lines = [f"紀錄：{record['record_id']}　場次：{record['session_id']}",
-                     f"開始：{record['started_at']}　片長：{record['duration_ms'] / 1000:g} 秒",
-                     f"來源：{record['source']['reference']}"]
+            lines = [f"紀錄：{record['record_id']}　場次：{record['session_id']}　契約：{record['schema_version']}",
+                     f"開始：{record['started_at']}　片長：{record['duration_ms'] / 1000:g} 秒"]
+            if summaries is not None:
+                rom_parts = []
+                for s in summaries:
+                    if s.get("rom_deg") is not None:
+                        rom_parts.append(f"{SIDE_NAMES[s['side']]} 最小 {s['min_angle_deg']:.1f}°–最大 {s['max_angle_deg']:.1f}°（ROM {s['rom_deg']:.1f}°）")
+                if rom_parts:
+                    lines.append("角度摘要：" + " ｜ ".join(rom_parts))
+            lines.append(f"來源：{record['source']['reference']}")
             if record["error"]:
                 lines.append(f"處理錯誤：{record['error']['code']} — {record['error']['message']}")
             for index, item in enumerate(record["events"], 1):
@@ -387,5 +449,5 @@ class RecordViewer(ttk.Frame):
 def launch(path=None):
     from .mvp import RehabMVP
     root = tk.Tk()
-    RehabMVP(root, path)
+    RehabMVP(root, path, store=RecordStore())
     root.mainloop()

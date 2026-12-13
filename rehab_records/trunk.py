@@ -93,6 +93,8 @@ class TrunkCounter:
         self._finished = False
         self._ready = False
         self._center_since = None
+        self._min_angle = {side: None for side in SIDES}
+        self._max_angle = {side: None for side in SIDES}
         self._clear_attempt()
 
     def _clear_attempt(self):
@@ -150,6 +152,16 @@ class TrunkCounter:
             return "無法判定，等待可見回中"
 
         magnitude = abs(angle)
+        if angle >= 0:
+            if self._min_angle["left"] is None or magnitude < self._min_angle["left"]:
+                self._min_angle["left"] = float(magnitude)
+            if self._max_angle["left"] is None or magnitude > self._max_angle["left"]:
+                self._max_angle["left"] = float(magnitude)
+        if angle <= 0:
+            if self._min_angle["right"] is None or magnitude < self._min_angle["right"]:
+                self._min_angle["right"] = float(magnitude)
+            if self._max_angle["right"] is None or magnitude > self._max_angle["right"]:
+                self._max_angle["right"] = float(magnitude)
         if magnitude <= self.settings.center_angle:
             return self._observe_center(time_ms)
         self._center_since = None
@@ -192,6 +204,11 @@ class TrunkCounter:
         for side in SIDES:
             complete = sum(event["kind"] == "complete" and event["side"] == side for event in self.events)
             partial = sum(event["kind"] == "partial" and event["side"] == side for event in self.events)
+            min_raw, max_raw = self._min_angle[side], self._max_angle[side]
+            min_angle = round(min_raw, 1) if min_raw is not None else None
+            max_angle = round(max_raw, 1) if max_raw is not None else None
+            rom = round(max_angle - min_angle, 1) if min_angle is not None else None
             summaries.append(dict(side=side, confirmed_complete=complete, partial=partial,
-                                  gap_segments=gap_count, actual_complete_total=None if gap_count else complete))
+                                  gap_segments=gap_count, actual_complete_total=None if gap_count else complete,
+                                  min_angle_deg=min_angle, max_angle_deg=max_angle, rom_deg=rom))
         return summaries

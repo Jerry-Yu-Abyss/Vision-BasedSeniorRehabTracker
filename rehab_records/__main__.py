@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from . import EXERCISES, export_records, load_records, select_records
+from . import EXERCISES, SCHEMA_VERSION, export_records, load_records, select_records
 
 
 def main(argv=None):
@@ -43,7 +43,7 @@ def main(argv=None):
             export_records(records, arguments.output)
             print(f"已匯出 {len(records)} 筆紀錄：{arguments.output}")
         else:
-            print(f"驗證通過：{len(records)} 筆紀錄（0.1.0-draft）")
+            print(f"驗證通過：{len(records)} 筆紀錄（{SCHEMA_VERSION}）")
     except (OSError, ValueError) as error:
         print(f"錯誤：{error}", file=sys.stderr)
         return 1
