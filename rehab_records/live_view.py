@@ -31,7 +31,7 @@ EXERCISE_REASONS = {
 
 
 class LiveDialog(tk.Toplevel):
-    def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension"):
+    def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension", save_video_dir=None):
         if exercise not in LIVE_EXERCISES:
             raise ValueError("此動作尚未支援即時鏡頭分析")
         descriptions = {
@@ -66,8 +66,11 @@ class LiveDialog(tk.Toplevel):
         self.minsize(820, 680)
         self.on_result = on_result
         self.can_start = can_start
+        self.save_video_dir = save_video_dir
         self.running = False
         self.session = None
+        self.analysis = None
+        self.review_windows = []
         self.focus_region = None
         self.closing = False
         self.photo = None
@@ -156,8 +159,12 @@ class LiveDialog(tk.Toplevel):
             self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
         self.confirm_button = ttk.Checkbutton(body, text=confirm_text, variable=self.confirmed)
         self.confirm_button.pack(anchor="w", pady=(4, 4))
-        ttk.Label(body, text="沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。",
-                  wraplength=850, foreground="#946018").pack(anchor="w")
+        policy_text = (
+            "沿用影片版試驗參數與計次規則；尚非臨床驗證。預設同步錄影至本機紀錄庫以便回看，取消或失敗時不保留影像。"
+            if self.save_video_dir is not None else
+            "沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。"
+        )
+        ttk.Label(body, text=policy_text, wraplength=850, foreground="#946018").pack(anchor="w")
         footer = ttk.Frame(body)
         footer.pack(side="bottom", fill="x", pady=(8, 0))
         self.metrics = tk.StringVar(value="角度 — ｜ 可確認完整 — ｜ 姿態辨識尚未開始")
@@ -172,6 +179,8 @@ class LiveDialog(tk.Toplevel):
         self.stop_button.pack(side="left", padx=8)
         self.cancel_button = ttk.Button(actions, text="取消本場次", command=self.cancel, state="disabled")
         self.cancel_button.pack(side="left")
+        self.review_button = ttk.Button(actions, text="同步回看", command=self.review, state="disabled")
+        self.review_button.pack(side="right")
         self.preview = ttk.Label(body, text="手機畫面與可見姿態骨架將顯示於此", anchor="center")
         self.preview.pack(fill="both", expand=True, pady=8)
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -218,6 +227,8 @@ class LiveDialog(tk.Toplevel):
             validate_camera_input(index, backend, side, subject, settings, exercise=self.exercise)
             options = dict(index=index, backend=backend, side=side, subject_id=subject,
                            settings=settings, exercise=self.exercise)
+            if self.save_video_dir is not None:
+                options['save_video_dir'] = str(self.save_video_dir)
             if self.focus_region is not None and self.exercise == "knee_extension":
                 options['focus_region'] = self.focus_region
             self.session = CameraSession(**options)
@@ -225,6 +236,8 @@ class LiveDialog(tk.Toplevel):
         except Exception as error:
             self.message.set(f"無法開始：{error}")
             return
+        self.analysis = None
+        self.review_button.configure(state="disabled")
         self.photo = None
         self.preview.configure(image="", text="正在連接鏡頭並載入姿態模型…")
         self.metrics.set("角度 — ｜ 可確認完整 — ｜ 等待影像")
@@ -300,7 +313,10 @@ class LiveDialog(tk.Toplevel):
                     self.metrics.set("本場次未加入紀錄")
                     self.message.set("已取消或尚未取得影像，未加入本場次；原有紀錄保留。")
                 else:
+                    self.analysis = result
                     self.on_result(result)
+                    if result.trace and result.video_path:
+                        self.review_button.configure(state="normal")
                     summary = result.record['summaries']
                     if not summary:
                         self.metrics.set("全程未偵測到人物；沒有有效計次小結")
@@ -310,16 +326,28 @@ class LiveDialog(tk.Toplevel):
                         self.metrics.set(" ｜ ".join(parts))
                     else:
                         self.metrics.set(f"完整 {summary[0]['confirmed_complete']} 次 ｜ 部分 {summary[0]['partial']} 次 ｜ 缺漏 {summary[0]['gap_segments']} 段")
-                    self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
+                    if result.trace and result.video_path:
+                        self.message.set("已加入紀錄並保留本機影片；可按「同步回看」，或至紀錄頁查看。")
+                    else:
+                        self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
         if self.closing and not self.running:
             self.destroy()
             return
         self.poll_id = self.after(60, self.poll)
+
+    def review(self):
+        if self.analysis is None or not self.analysis.trace or not self.analysis.video_path:
+            return
+        from .review import ReviewWindow
+        self.review_windows.append(ReviewWindow(self, self.analysis))
 
     def close(self):
         if self.running:
             self.closing = True
             self.cancel()
             return
+        for window in self.review_windows:
+            if window.winfo_exists():
+                window.close()
         self.after_cancel(self.poll_id)
         self.destroy()

@@ -54,6 +54,8 @@ class RecordViewer(ttk.Frame):
         self.has_unsaved_model_records = False
         self.viewing_store = False
         self.dev_visible = False
+        self.session_analyses = {}
+        self.review_windows = []
         self.results = queue.Queue()
         self.pack(fill="both", expand=True)
         root.title("復健動作紀錄｜影片驗證版")
@@ -77,6 +79,8 @@ class RecordViewer(ttk.Frame):
             self.store_button.pack(side="left", padx=(0, 6))
         self.open_button = ttk.Button(toolbar, text="開啟 JSON…", command=self.open_file)
         self.open_button.pack(side="left")
+        self.review_button = ttk.Button(toolbar, text="同步回看所選紀錄", command=self.review_selected, state="disabled")
+        self.review_button.pack(side="left", padx=(6, 0))
         self.dev_toggle = ttk.Button(toolbar, text="▶ 開發範例", command=self.toggle_dev_bar)
         self.dev_toggle.pack(side="left", padx=6)
         self.video_dialog = None
@@ -174,6 +178,9 @@ class RecordViewer(ttk.Frame):
                 self.root.after(100,self.close)
                 return
             self.video_dialog.close()
+        for window in self.review_windows:
+            if window.winfo_exists():
+                window.close()
         self.closed = True
         self.root.after_cancel(self.poll_id)
         self.root.destroy()
@@ -287,14 +294,52 @@ class RecordViewer(ttk.Frame):
             self.live_dialog.lift()
             return
         from .live_view import LiveDialog
-        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy, exercise=exercise)
+        save_dir = self.store.sessions_dir if self.store is not None else None
+        self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy,
+                                      exercise=exercise, save_video_dir=save_dir)
         return self.live_dialog
+
+    def _can_review_record(self, record_id):
+        cached = self.session_analyses.get(record_id)
+        if cached is not None and cached.trace and cached.video_path and Path(cached.video_path).is_file():
+            return True
+        if self.store is not None:
+            return self.store.has_session_review(record_id)
+        return False
+
+    def review_selected(self):
+        selected = self.table.selection()
+        if not selected:
+            return
+        record = self.visible[int(selected[0])]
+        record_id = record["record_id"]
+        analysis = self.session_analyses.get(record_id)
+        video_path = None
+        if analysis is not None and analysis.trace and analysis.video_path and Path(analysis.video_path).is_file():
+            video_path = analysis.video_path
+        elif self.store is not None:
+            try:
+                analysis, resolved_video = self.store.load_session_review(record_id)
+                video_path = str(resolved_video)
+            except (OSError, ValueError) as error:
+                self.feedback.set(f"無法開啟同步回看：{error}")
+                self.feedback_label.configure(foreground="#b32d2e")
+                return
+        else:
+            self.feedback.set("此筆紀錄沒有對應的影片與逐格證據，無法同步回看。")
+            return
+        from .review import ReviewWindow
+        self.review_windows.append(ReviewWindow(self.root, analysis=analysis, video_path=video_path))
 
     def _accept_analysis(self, result, source_label, prefix):
         record = result.record
+        if result.trace and result.video_path:
+            self.session_analyses[record["record_id"]] = result
         if self.store is not None:
             try:
                 stored = self.store.append(record)
+                if result.trace and result.video_path:
+                    self.store.save_session_evidence(result)
             except (OSError, ValueError) as error:
                 self.set_records([*self.records, record], source_label, from_store=False)
                 self.has_unsaved_model_records = True
@@ -309,7 +354,8 @@ class RecordViewer(ttk.Frame):
             self.table.selection_set(str(len(self.visible) - 1))
             self.table.see(str(len(self.visible) - 1))
             self.show_selection()
-            self.feedback.set(f"{prefix}已自動保存至本機紀錄庫（共 {len(stored)} 筆）。")
+            suffix = "（含同步回看影片與逐格證據）" if (result.trace and result.video_path) else ""
+            self.feedback.set(f"{prefix}已自動保存至本機紀錄庫（共 {len(stored)} 筆）{suffix}。")
             self.feedback_label.configure(foreground="#116d78")
             return
         self.set_records([*self.records, record], source_label, from_store=False)
@@ -396,8 +442,11 @@ class RecordViewer(ttk.Frame):
             variable.set("—")
         self.notice.set("")
         self.selected_title.set("沒有符合條件的紀錄" if self.records else "請載入範例或 JSON 紀錄")
+        self.review_button.configure(state="disabled")
         text = "調整查詢條件，或開啟其他紀錄檔。"
         if record:
+            if self._can_review_record(record["record_id"]):
+                self.review_button.configure(state="normal")
             self.selected_title.set(f"{EXERCISE_NAMES[record['exercise']]} ｜ {STATUS_NAMES[record['status']]} ｜ {record['subject_id']}")
             summaries = record["summaries"]
             if summaries is not None:

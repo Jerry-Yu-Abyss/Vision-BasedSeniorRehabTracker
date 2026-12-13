@@ -11,8 +11,11 @@ import importlib.metadata
 import json
 import math
 import multiprocessing
+import os
+from pathlib import Path
 import pickle
 import queue
+import shutil
 import sys
 import threading
 import time
@@ -23,7 +26,7 @@ from .elbow import ELBOW_COUNTER_VERSION, ELBOW_POINTS, ElbowCounter, ElbowSetti
 from .knee import AngleSmoother, COUNTER_VERSION, KneeCounter, KneeSettings
 from .trunk import TRUNK_COUNTER_VERSION, TRUNK_POINTS, TrunkCounter, TrunkSettings
 from .video import (MODEL_PATH, MODEL_URL, VideoAnalysis, create_pose_detector,
-                    load_pose_runtime, measure_pose)
+                    file_sha256, load_pose_runtime, measure_pose)
 
 BACKENDS = ("MSMF", "DSHOW") if sys.platform == "win32" else ("AUTO",)
 LIVE_EXERCISES = ("knee_extension", "elbow_flexion_extension", "trunk_side_bend")
@@ -138,13 +141,28 @@ def draw_pose(cv2, frame, landmarks, visibility, side=None, *, exercise="knee_ex
         cv2.circle(frame, point, 4, (0, 220, 255), -1)
 
 
+def _open_video_writer(cv2, target_dir, width, height, fps=20.0):
+    target_dir = Path(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for filename, fourcc in (("session.mp4", "mp4v"), ("session.avi", "MJPG")):
+        path = target_dir / filename
+        writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*fourcc), float(fps), (int(width), int(height)))
+        if writer.isOpened():
+            return writer, path
+        writer.release()
+        path.unlink(missing_ok=True)
+    raise RuntimeError("無法建立即時錄影檔案；請確認磁碟空間與寫入權限")
+
+
 def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                    stop=None, progress=None, model_path=MODEL_PATH, max_frames=None,
-                   focus_region=None, exercise="knee_extension"):
+                   focus_region=None, exercise="knee_extension",
+                   save_video_dir=None, record_id=None):
     """Synchronous core for the child process and opt-in hardware smoke tests.
 
     Only a normal stop returns a record. Capture/inference errors raise and
-    discard this session; previously saved records are unaffected.
+    discard this session (cleaning up any temporary recording); previously
+    saved records are unaffected.
     """
     if exercise not in LIVE_EXERCISES:
         raise ValueError("即時鏡頭目前支援伸膝、屈伸肘與軀幹側彎")
@@ -185,6 +203,16 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
     last_ms = -1
     preview_at = -1.0
     started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    identity = uuid.uuid4().hex
+    resolved_record_id = record_id or ("live-" + identity)
+    record_video = save_video_dir is not None
+    temp_dir = (Path(save_video_dir) / f".tmp-{resolved_record_id}") if record_video else None
+    final_dir = (Path(save_video_dir) / resolved_record_id) if record_video else None
+    writer = None
+    temp_video_path = None
+    writer_size = None
+    trace = []
+    committed = False
     reader.start()
     deadline = time.monotonic() + 30
     region = crop_detector = region_size = None
@@ -209,6 +237,12 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                     smoother.reset()
                     counter.step(last_ms + 1, None, "keypoints_missing")
                 height,width = frame.shape[:2]
+                if record_video:
+                    if writer is None:
+                        writer, temp_video_path = _open_video_writer(cv2, temp_dir, width, height)
+                        writer_size = (width, height)
+                    write_frame = frame if (width, height) == writer_size else cv2.resize(frame, writer_size)
+                    writer.write(write_frame)
                 if region_size is not None and region_size != (width,height):
                     region = crop_detector = None
                     crop_stack.close()
@@ -230,6 +264,9 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                     crop_stack.close()
                 angle = smoother.push(angle)
                 phase = counter.step(timestamp, angle, reason)
+                if record_video:
+                    trace.append(dict(time_ms=timestamp, angle_deg=angle,
+                                      reason=None if angle is not None else reason, phase=phase))
                 frames += 1
                 pose_frames += bool(landmarks)
                 usable_frames += angle is not None
@@ -251,23 +288,38 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                                   ),
                                   fps=round(frames / max(.001, time.monotonic() - first_at), 1)))
                     preview_at = time.monotonic()
+        if writer is not None:
+            writer.release()
+            writer = None
         if not frames:
             return None
         duration = max(last_ms + 1, round((time.monotonic() - first_at) * 1000))
         summary = counter.finish(duration)
         summaries = summary if is_trunk else [summary]
-        identity = uuid.uuid4().hex
+        saved_video_path = None
+        video_hash = None
+        if record_video and temp_video_path is not None:
+            if final_dir.exists():
+                shutil.rmtree(final_dir)
+            os.replace(temp_dir, final_dir)
+            saved_video_path = final_dir / temp_video_path.name
+            video_hash = file_sha256(saved_video_path)
+            committed = True
         metadata = dict(input_kind="live_camera", source_label=f"即時鏡頭 {index}／{backend}",
                         camera_index=index, backend=backend, counter_version=counter_version,
                         model="Pose Landmarker Full float16/1", model_url=MODEL_URL, model_sha256=model_hash,
                         settings=settings.to_dict(), side=side, decoded_frames=frames,
                         resolution=dict(width=int(frame.shape[1]), height=int(frame.shape[0])),
                         pose_frames=pose_frames, usable_frames=usable_frames,
-                        timestamp_basis="capture_monotonic_ms", prototype=True, video_saved=False,
+                        timestamp_basis="capture_monotonic_ms", prototype=True,
+                        video_saved=bool(saved_video_path),
                         processing_fps=round(frames * 1000 / duration, 2),
                         angle_definition=angle_definition,
                         packages={name: importlib.metadata.version(name) for name in ('mediapipe', 'opencv-contrib-python', 'numpy')})
-        record = dict(schema_version=SCHEMA_VERSION, record_id="live-" + identity, session_id="session-" + identity,
+        if saved_video_path is not None:
+            metadata["video_filename"] = saved_video_path.name
+            metadata["video_sha256"] = video_hash
+        record = dict(schema_version=SCHEMA_VERSION, record_id=resolved_record_id, session_id="session-" + identity,
                       subject_id=subject_id.strip(), started_at=started_at, exercise=exercise,
                       sides=["left", "right"] if is_trunk else [side],
                       source=dict(kind="model", reference=json.dumps(metadata, ensure_ascii=False, separators=(',', ':'))),
@@ -275,10 +327,15 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                       duration_ms=duration, events=counter.events if pose_frames else [],
                       summaries=summaries if pose_frames else None, error=None)
         validate_record(record)
-        return VideoAnalysis(record, metadata, [])
+        return VideoAnalysis(record, metadata, trace if saved_video_path is not None else [],
+                             str(saved_video_path.resolve()) if saved_video_path is not None else None)
     finally:
+        if writer is not None:
+            writer.release()
         capture_stop.set()
         reader.join(timeout=1)
+        if not committed and temp_dir is not None and temp_dir.exists():
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 def _camera_worker(options, stop, previews, completed):
@@ -330,6 +387,10 @@ class CameraSession:
     """Nonblocking owner of one disposable worker, suitable for Tk.after polling."""
     def __init__(self, **options):
         context = multiprocessing.get_context("spawn")
+        self.save_video_dir = Path(options["save_video_dir"]) if options.get("save_video_dir") else None
+        self.record_id = options.get("record_id") or ("live-" + uuid.uuid4().hex)
+        if self.save_video_dir is not None:
+            options = {**options, "record_id": self.record_id, "save_video_dir": str(self.save_video_dir)}
         self.previews = PreviewSlot(context)
         self.completed = context.Queue(maxsize=1)
         self.stop_event = context.Event()
@@ -342,6 +403,15 @@ class CameraSession:
         self.done = False
         self.pending = None
         self.process.start()
+
+    def _cleanup_discarded_video(self):
+        save_dir = getattr(self, "save_video_dir", None)
+        record_id = getattr(self, "record_id", None)
+        if save_dir is None or not record_id:
+            return
+        for candidate in (save_dir / f".tmp-{record_id}", save_dir / record_id):
+            if candidate.exists():
+                shutil.rmtree(candidate, ignore_errors=True)
 
     def stop(self, discard=False):
         self.discard = self.discard or discard
@@ -386,7 +456,10 @@ class CameraSession:
             self.done = True
             self.process.join(timeout=0)
             self.process.close()
-            outcome = (None, self.forced_error) if self.discard else outcome
+            if self.discard:
+                if hasattr(self, "_cleanup_discarded_video"):
+                    self._cleanup_discarded_video()
+                outcome = (None, self.forced_error)
             self.previews.close()
             self.completed.close()
         return preview, outcome

@@ -1,8 +1,12 @@
 """Single local record library with atomic JSON persistence and trend queries."""
 
 from copy import deepcopy
+import json
+import os
 from pathlib import Path
 import re
+import shutil
+import tempfile
 
 from .contract import (
     EXERCISES,
@@ -62,7 +66,82 @@ class RecordStore:
         if len(remaining) == len(existing):
             return False
         self.replace_all(remaining)
+        try:
+            folder = self.session_dir(record_id)
+        except RecordValidationError:
+            folder = None
+        if folder is not None and folder.exists():
+            shutil.rmtree(folder, ignore_errors=True)
         return True
+
+    def save_session_evidence(self, analysis):
+        """Persist per-session trace evidence and video link for one-click review."""
+        if not analysis.trace or not analysis.video_path or not analysis.metadata.get("video_sha256"):
+            return None
+        video = Path(analysis.video_path).resolve()
+        if not video.is_file():
+            return None
+        from .video import save_evidence
+        folder = self.session_dir(analysis.record["record_id"])
+        folder.mkdir(parents=True, exist_ok=True)
+        evidence_path = folder / "evidence.json"
+        save_evidence(analysis, evidence_path)
+        stored_video = video.name if video.parent == folder.resolve() else str(video)
+        manifest = json.dumps({"video_path": stored_video}, ensure_ascii=False, indent=2) + "\n"
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n",
+                                             dir=folder, prefix=".session-", suffix=".tmp",
+                                             delete=False) as stream:
+                temporary = Path(stream.name)
+                stream.write(manifest)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, folder / "session.json")
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        return evidence_path
+
+    def _resolve_session_video(self, folder):
+        manifest_path = folder / "session.json"
+        if manifest_path.is_file():
+            try:
+                data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                raw = data.get("video_path")
+                if isinstance(raw, str) and raw.strip():
+                    candidate = Path(raw)
+                    if not candidate.is_absolute():
+                        candidate = folder / candidate
+                    if candidate.is_file():
+                        return candidate
+            except (OSError, ValueError):
+                pass
+        for fallback in ("session.mp4", "session.avi"):
+            candidate = folder / fallback
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def has_session_review(self, record_id):
+        try:
+            folder = self.session_dir(record_id)
+        except RecordValidationError:
+            return False
+        return (folder / "evidence.json").is_file() and self._resolve_session_video(folder) is not None
+
+    def load_session_review(self, record_id):
+        folder = self.session_dir(record_id)
+        evidence_path = folder / "evidence.json"
+        if not evidence_path.is_file():
+            raise ValueError("此筆紀錄沒有保存逐格分析證據，無法同步回看")
+        video_path = self._resolve_session_video(folder)
+        if video_path is None:
+            raise ValueError("找不到此筆紀錄對應的原影片檔案，無法同步回看")
+        from .review import load_evidence
+        analysis = load_evidence(evidence_path)
+        analysis.video_path = str(video_path)
+        return analysis, video_path
 
     def subjects(self):
         return sorted({record["subject_id"] for record in self.load_all()})
