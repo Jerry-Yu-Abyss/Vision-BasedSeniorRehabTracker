@@ -33,14 +33,14 @@ C：設計{GUI來接入模型} 並且考慮復健師的{工作情境設計適合
 ### 2026-12-14｜復健紀錄 GUI／UI/UX 初步實作
 
 - 操作者 member ID：`willy-fox0405`（GitHub：`Willy-fox0405`）
-- 對應 Issue／PR：[Issue #5](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5)；尚未建立 PR
+- 對應 Issue／PR：[Issue #5](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/issues/5)、[PR #40（草稿）](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/40)
 - 階段：已實作（未完成驗收）
 - 本次完成：將開始頁整理為建立場次、人工準備核對、選擇分析來源的步驟；影片與即時鏡頭均使用逐分鐘下拉選單所選紀錄時間；準備項目改為核取方塊（打勾＝已核對）；未完成核對時不開放分析；切換動作／側別會重設核對；延長即時鏡頭與影片按鈕，並調整全域字級與控制項留白。
 - 研究檔案：[復健紀錄介面流程與實作](2026-12-14_C復健紀錄介面流程與實作.md)
 - 驗證結果：已開啟程式目視檢查開始頁；`git diff --check` 通過；未執行自動化／真人測試與復健師試讀。
 - 問題／待確認：B 的 `0.2.0-draft` 尚待雙方確認；人工準備核對沒有契約欄位，故只在本次畫面使用且不保存。
 - 下一步：確認 A 的準備與成功準則、B 的穩定介面及真實輸出，再依 T1–T8 完成情境檢查與需求代表試讀。
-- 相關 commit／PR：[4f295f3](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/commit/4f295f3) 已推送至 `feature/5-willy-fox0405-gui`；尚未建立 PR。
+- 相關 commit／PR：[4f295f3](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/commit/4f295f3) 已推送至 `feature/5-willy-fox0405-gui`；[PR #40（草稿）](https://github.com/Jerry-Yu-Abyss/Vision-BasedSeniorRehabTracker/pull/40)。
 
 本表記錄工作過程，任務是否完成仍以 Issue 驗收為準。每次更新可複製以下格式追加，保留前次紀錄。
 
