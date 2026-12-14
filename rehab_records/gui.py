@@ -94,11 +94,13 @@ class RecordViewer(ttk.Frame):
         root.minsize(900, 620)
         style = ttk.Style(root)
         style.theme_use("clam")
-        style.configure(".", font=("Microsoft JhengHei UI", 10), background="#f5f7fb")
+        style.configure(".", font=("Microsoft JhengHei UI", 11), background="#f5f7fb")
         style.configure("Title.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#19364b")
         style.configure("Metric.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#116d78")
-        style.configure("Treeview", rowheight=24, background="white", fieldbackground="white")
-        style.configure("Treeview.Heading", padding=4, font=("Microsoft JhengHei UI", 10, "bold"))
+        style.configure("TButton", padding=(10, 7))
+        style.configure("TNotebook.Tab", padding=(12, 8))
+        style.configure("Treeview", rowheight=30, background="white", fieldbackground="white")
+        style.configure("Treeview.Heading", padding=6, font=("Microsoft JhengHei UI", 11, "bold"))
         style.map("Treeview", background=[("selected", "#d8edef")], foreground=[("selected", "#19364b")])
         ttk.Label(self, text="復健動作紀錄", style="Title.TLabel").pack(anchor="w")
         ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
@@ -327,7 +329,7 @@ class RecordViewer(ttk.Frame):
         self._dialogs.add(self.video_dialog)
         return self.video_dialog
 
-    def open_live(self, *, exercise="knee_extension"):
+    def open_live(self, *, exercise="knee_extension", started_at=None):
         if self.busy:
             self.feedback.set("紀錄正在讀寫，請完成後再開啟即時鏡頭。")
             return
@@ -344,7 +346,7 @@ class RecordViewer(ttk.Frame):
         from .live_view import LiveDialog
         save_dir = self.store.sessions_dir if self.store is not None else None
         self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy,
-                                      exercise=exercise, save_video_dir=save_dir)
+                                      exercise=exercise, save_video_dir=save_dir, started_at=started_at)
         self._dialogs.add(self.live_dialog)
         return self.live_dialog
 

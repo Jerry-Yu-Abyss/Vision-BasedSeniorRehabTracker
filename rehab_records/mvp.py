@@ -32,6 +32,12 @@ LIVE_BUTTON_TEXT = {
     "elbow_flexion_extension": "Camo 即時屈伸肘…",
     "trunk_side_bend": "Camo 即時軀幹側彎…",
 }
+PREPARATION_ITEMS = (
+    ("seat", "坐穩；椅子穩固、不滑動"),
+    ("feet", "雙腳平放地面；看不清時先調整取景"),
+    ("view", "依示意核對起始姿勢、機位及關節"),
+)
+TIME_CHOICES = tuple(f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in range(60))
 
 
 def demo_record(exercise, sides, subject, started_at, limited=True):
@@ -97,7 +103,7 @@ class RehabMVP:
         self.trend = TrendView(trend_tab, on_select_record=self.open_record_in_history)
         self.trend.pack(fill="both", expand=True)
         self.viewer.on_records_changed = self.trend.set_records
-        root.title("高齡者復健動作紀錄｜Tkinter MVP")
+        root.title("高齡者復健動作紀錄與建議系統｜復健紀錄")
         root.geometry(f"{min(1180, root.winfo_screenwidth()-60)}x{min(820, root.winfo_screenheight()-100)}")
         root.minsize(940, 680)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -110,9 +116,9 @@ class RehabMVP:
 
     def build_preparation(self):
         page = self.preparation
-        ttk.Label(page, text="開始這次復健紀錄", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(page, text="選擇動作、本人側別與個案代碼，即可開啟即時鏡頭或匯入影片分析。",
-                  foreground="#586b7c").pack(anchor="w", pady=(4, 16))
+        ttk.Label(page, text="新增復健紀錄", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(page, text="依序完成場次資料、人工準備核對，再選擇即時鏡頭或影片分析。",
+                  foreground="#586b7c").pack(anchor="w", pady=(4, 12))
         content = ttk.Frame(page)
         content.pack(fill="both", expand=True)
         content.columnconfigure(0, weight=5)
@@ -123,8 +129,10 @@ class RehabMVP:
         right = ttk.Frame(content)
         right.grid(row=0, column=1, sticky="nsew")
 
-        self.subject = tk.StringVar(value="test-person-001")
-        self.stamp = tk.StringVar(value=datetime.now().astimezone().isoformat(timespec="seconds"))
+        now = datetime.now().astimezone()
+        self.subject = tk.StringVar(value="")
+        self.session_date = tk.StringVar(value=now.strftime("%Y-%m-%d"))
+        self.session_time = tk.StringVar(value=now.strftime("%H:%M"))
         self.exercise = tk.StringVar(value=EXERCISE_NAMES["knee_extension"])
         self.side = tk.StringVar(value="本人右側")
         self.inputs = []
@@ -132,32 +140,51 @@ class RehabMVP:
             ("這次的動作", self.exercise, list(EXERCISE_NAMES.values())),
             ("本人側別", self.side, ["本人左側", "本人右側"]),
             ("個案代碼（去識別）", self.subject, None),
-            ("紀錄時間（含時區；影片可調整）", self.stamp, None),
+            ("紀錄日期（YYYY-MM-DD）", self.session_date, None),
+            ("開始時間（下拉選單）", self.session_time, TIME_CHOICES),
         )
+        session = ttk.LabelFrame(left, text="步驟 1｜建立場次", padding=10)
+        session.grid(row=0, column=0, columnspan=2, sticky="ew")
         for row, (label, variable, values) in enumerate(fields):
             r, c = divmod(row, 2)
-            ttk.Label(left, text=label, wraplength=210).grid(row=r * 2, column=c, sticky="w", pady=(6, 3), padx=(0, 8))
-            widget = (ttk.Combobox(left, textvariable=variable, values=values, state="readonly")
-                      if values else ttk.Entry(left, textvariable=variable))
+            ttk.Label(session, text=label, wraplength=210).grid(row=r * 2, column=c, sticky="w", pady=(6, 3), padx=(0, 8))
+            widget = (ttk.Combobox(session, textvariable=variable, values=values, state="readonly")
+                      if values else ttk.Entry(session, textvariable=variable))
             widget.grid(row=r * 2 + 1, column=c, sticky="ew", padx=(0, 8))
             self.inputs.append(widget)
+        session.columnconfigure(0, weight=1)
+        session.columnconfigure(1, weight=1)
+        ttk.Label(session, text="影片與即時鏡頭紀錄皆使用所選日期與時間（本機時區；分鐘精度）。",
+                  wraplength=560, foreground="#586b7c").grid(row=6, column=0, columnspan=2,
+                                                               sticky="w", pady=(7, 0))
         left.columnconfigure(0, weight=1)
         left.columnconfigure(1, weight=1)
         self.exercise_box, self.side_box = self.inputs[0:2]
         self.exercise_box.bind("<<ComboboxSelected>>", self.change_exercise)
         self.side_box.bind("<<ComboboxSelected>>", self.change_side)
 
-        safety = ttk.LabelFrame(left, text="開始前人工提醒", padding=12)
-        safety.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(18, 0))
-        ttk.Label(
-            safety,
-            text="1. 確認受測者坐穩、雙腳平放地面，椅子穩固無滑動。\n"
-                 "2. 依右側示意擺放鏡頭，確認活動部位全程入鏡且畫面單人。\n"
-                 "3. 開始後仍可在分析視窗核對畫面，準備調整期間不計次。",
-            wraplength=420,
-            foreground="#354857",
-            justify="left",
-        ).pack(anchor="w")
+        safety = ttk.LabelFrame(left, text="步驟 2｜操作人員人工核對", padding=10)
+        safety.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(12, 0))
+        ttk.Label(safety, text="打勾＝已核對；未打勾＝尚未核對。需調整或無法確認時請勿勾選，先處理或暫停。",
+                  wraplength=440, foreground="#354857").grid(row=0, column=0, columnspan=2,
+                                                               sticky="w", pady=(0, 6))
+        self.prep_check_vars = {}
+        self.prep_check_buttons = {}
+        for row, (key, label) in enumerate(PREPARATION_ITEMS, start=1):
+            variable = tk.BooleanVar(value=False)
+            button = ttk.Checkbutton(safety, text=label, variable=variable,
+                                     command=self._update_start_state)
+            button.grid(row=row, column=0, columnspan=2, sticky="w", pady=4)
+            self.prep_check_vars[key] = variable
+            self.prep_check_buttons[key] = button
+        safety.columnconfigure(0, weight=1)
+        ttk.Label(safety, text="這是人工檢核，系統不會自動判斷坐姿、足底或鏡位；本次核對不寫入 0.2.0-draft 紀錄。",
+                  wraplength=440, foreground="#586b7c").grid(row=4, column=0, columnspan=2,
+                                                               sticky="w", pady=(6, 0))
+        self.prep_feedback = tk.StringVar(value="尚有 3 項準備未核對。")
+        self.prep_feedback_label = ttk.Label(safety, textvariable=self.prep_feedback,
+                                             wraplength=440, foreground="#8a4b12")
+        self.prep_feedback_label.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
         self.camera = tk.StringVar()
         self.points = tk.StringVar()
@@ -177,18 +204,19 @@ class RehabMVP:
 
         footer = ttk.Frame(page)
         footer.pack(side="bottom", fill="x", pady=(12, 0), before=content)
-        self.message = tk.StringVar(value="選好動作、本人側別與個案代碼後，即可開啟即時鏡頭或影片分析。")
+        self.message = tk.StringVar(value="請完成步驟 1 的場次資料和步驟 2 的人工核對。")
         ttk.Label(footer, textvariable=self.message, wraplength=1030, foreground="#946018").pack(anchor="w", pady=(0, 8))
         actions = ttk.Frame(footer)
         actions.pack(fill="x")
-        self.live_button = ttk.Button(actions, text="Camo 即時伸膝…", command=self.start_live)
+        self.live_button = ttk.Button(actions, text="開始即時鏡頭分析…", width=24, command=self.start_live)
         self.live_button.pack(side="left")
-        self.video_button = ttk.Button(actions, text="使用伸膝影片…", command=self.start_video)
+        self.video_button = ttk.Button(actions, text="選擇影片分析…", width=24, command=self.start_video)
         self.video_button.pack(side="left", padx=8)
         self.history_button = ttk.Button(actions, text="查看紀錄與小結 →",
                                          command=lambda: self.notebook.select(self.history))
         self.history_button.pack(side="right")
         self.change_exercise()
+        self.message.set("請填寫去識別個案代碼並完成三項人工核對。")
 
     def exercise_key(self):
         return next(key for key, name in EXERCISE_NAMES.items() if name == self.exercise.get())
@@ -217,13 +245,38 @@ class RehabMVP:
             "trunk_side_bend": "支援正面即時鏡頭與本機影片分析，自動同時記錄本人左右側；請在分析視窗核對鏡像設定。",
         }
         self.support.set(support[key])
-        self.video_button.configure(text=VIDEO_BUTTON_TEXT[key], state="normal")
-        self.live_button.configure(text=LIVE_BUTTON_TEXT[key], state="normal")
-        self.message.set("選好動作、本人側別與個案代碼後，即可開啟即時鏡頭或影片分析。")
+        self.video_button.configure(text=VIDEO_BUTTON_TEXT[key])
+        self.live_button.configure(text=LIVE_BUTTON_TEXT[key])
+        self.reset_preparation_checks()
+        self.message.set("已切換動作；請重新核對場次與準備狀態。")
         self.draw_guide()
 
     def change_side(self, event=None):
+        self.reset_preparation_checks()
+        self.message.set("已切換本人側別；請重新核對鏡位與活動部位。")
         self.draw_guide()
+
+    def reset_preparation_checks(self):
+        for variable in getattr(self, "prep_check_vars", {}).values():
+            variable.set(False)
+        self._update_start_state()
+
+    def _update_start_state(self, event=None):
+        checks = getattr(self, "prep_check_vars", {})
+        ready = bool(checks) and all(variable.get() for variable in checks.values())
+        if checks and hasattr(self, "prep_feedback"):
+            unresolved = [label for key, label in PREPARATION_ITEMS if not checks[key].get()]
+            if ready:
+                self.prep_feedback.set("三項準備均已人工核對；選擇資料來源即可開始。")
+                self.prep_feedback_label.configure(foreground="#176b54")
+            else:
+                self.prep_feedback.set("尚未核對：" + "、".join(unresolved))
+                self.prep_feedback_label.configure(foreground="#8a4b12")
+        state = "normal" if ready and not self.viewer.busy else "disabled"
+        for button_name in ("live_button", "video_button"):
+            button = getattr(self, button_name, None)
+            if button is not None:
+                button.configure(state=state)
 
     def draw_guide(self):
         c = self.canvas
@@ -251,21 +304,35 @@ class RehabMVP:
         c.create_text(width - 52, 152, text="鏡頭\n正面" if front else "鏡頭\n活動側", fill="#586b7c")
         c.scale("all", 0, 0, 1, 0.85)
 
-    def _validate_common(self, *, require_timestamp=False):
+    def _validate_common(self, *, require_timestamp=True):
         subject = self.subject.get().strip()
         if not subject:
             self.message.set("無法開始：請填寫去識別個案代碼")
             return None
         if require_timestamp:
             try:
-                _timestamp(self.stamp.get(), "started_at")
+                _timestamp(self.record_timestamp(), "started_at")
             except ValueError as error:
                 self.message.set(f"無法開始：{error}")
                 return None
+        incomplete = [label for key, label in PREPARATION_ITEMS
+                      if not self.prep_check_vars[key].get()]
+        if incomplete:
+            self.message.set("尚不能開始，請完成人工核對：" + "、".join(incomplete))
+            return None
         if self.viewer.busy:
             self.message.set("紀錄正在讀寫，請完成後再開始。")
             return None
         return subject
+
+    def record_timestamp(self):
+        """Build a timezone-aware timestamp from the date and minute picker."""
+        date_value = self.session_date.get().strip()
+        time_value = self.session_time.get().strip()
+        try:
+            return datetime.fromisoformat(f"{date_value}T{time_value}:00").astimezone().isoformat(timespec="seconds")
+        except ValueError as error:
+            raise ValueError("日期請用 YYYY-MM-DD，時間請從下拉選單選擇 HH:MM") from error
 
     def start_video(self):
         exercise = self.exercise_key()
@@ -277,7 +344,7 @@ class RehabMVP:
             self.message.set(self.viewer.feedback.get())
             return
         dialog.values["subject"].set(subject)
-        dialog.values["started_at"].set(self.stamp.get())
+        dialog.values["started_at"].set(self.record_timestamp())
         if exercise != "trunk_side_bend":
             dialog.values["side"].set(self.side.get())
         dialog.confirmed.set(False)
@@ -287,10 +354,10 @@ class RehabMVP:
 
     def start_live(self):
         exercise = self.exercise_key()
-        subject = self._validate_common(require_timestamp=False)
+        subject = self._validate_common(require_timestamp=True)
         if subject is None:
             return
-        dialog = self.viewer.open_live(exercise=exercise)
+        dialog = self.viewer.open_live(exercise=exercise, started_at=self.record_timestamp())
         if dialog is None:
             self.message.set(self.viewer.feedback.get())
             return

@@ -32,7 +32,8 @@ EXERCISE_REASONS = {
 
 
 class LiveDialog(tk.Toplevel):
-    def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension", save_video_dir=None):
+    def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension", save_video_dir=None,
+                 started_at=None):
         if exercise not in LIVE_EXERCISES:
             raise ValueError("此動作尚未支援即時鏡頭分析")
         descriptions = {
@@ -68,6 +69,7 @@ class LiveDialog(tk.Toplevel):
         self.on_result = on_result
         self.can_start = can_start
         self.save_video_dir = save_video_dir
+        self.started_at = started_at
         self.running = False
         self.session = None
         self.analysis = None
@@ -228,7 +230,7 @@ class LiveDialog(tk.Toplevel):
             settings = self.settings_type(**params)
             validate_camera_input(index, backend, side, subject, settings, exercise=self.exercise)
             options = dict(index=index, backend=backend, side=side, subject_id=subject,
-                           settings=settings, exercise=self.exercise)
+                           settings=settings, exercise=self.exercise, started_at=self.started_at)
             if self.save_video_dir is not None:
                 options['save_video_dir'] = str(self.save_video_dir)
             if self.focus_region is not None and self.exercise == "knee_extension":
