@@ -66,6 +66,13 @@ class MVPFlowTests(unittest.TestCase):
         self.app = RehabMVP(self.root)
         self.addCleanup(self.app.close)
 
+    def verify_preparation(self):
+        for check in self.app.prep_check_vars.values():
+            check.set(True)
+        self.app._update_start_state()
+        self.assertFalse(self.app.live_button.instate(["disabled"]))
+        self.assertFalse(self.app.video_button.instate(["disabled"]))
+
     def test_unified_three_exercise_switches_and_side_controls(self):
         self.assertFalse(hasattr(self.app, "precheck_button"))
         self.assertFalse(hasattr(self.app, "demo_button"))
@@ -86,14 +93,45 @@ class MVPFlowTests(unittest.TestCase):
         self.assertEqual(self.app.live_button.cget("text"), "Camo 即時伸膝…")
         self.assertEqual(self.app.video_button.cget("text"), "使用伸膝影片…")
 
+    def test_preparation_checks_gate_start_and_reset_on_exercise_or_side_change(self):
+        self.assertTrue(all(not check.get() for check in self.app.prep_check_vars.values()))
+        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertTrue(self.app.video_button.instate(["disabled"]))
+
+        self.app.prep_check_vars["seat"].set(True)
+        self.app.prep_check_vars["feet"].set(True)
+        self.app._update_start_state()
+        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertTrue(self.app.video_button.instate(["disabled"]))
+
+        self.app.prep_check_vars["view"].set(True)
+        self.app._update_start_state()
+        self.assertFalse(self.app.live_button.instate(["disabled"]))
+        self.assertFalse(self.app.video_button.instate(["disabled"]))
+
+        self.app.side.set("本人左側")
+        self.app.change_side()
+        self.assertTrue(all(not check.get() for check in self.app.prep_check_vars.values()))
+        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertTrue(self.app.video_button.instate(["disabled"]))
+
+        self.verify_preparation()
+        self.app.exercise.set(EXERCISE_NAMES["trunk_side_bend"])
+        self.app.change_exercise()
+        self.assertTrue(all(not check.get() for check in self.app.prep_check_vars.values()))
+        self.assertTrue(self.app.live_button.instate(["disabled"]))
+        self.assertTrue(self.app.video_button.instate(["disabled"]))
+
     def test_knee_and_elbow_carry_selected_side_into_video_and_live_dialogs(self):
         self.app.subject.set("subject-unified")
-        self.app.stamp.set(STAMP)
+        self.app.session_date.set("2026-12-12")
+        self.app.session_time.set("10:00")
         for exercise_key in ("knee_extension", "elbow_flexion_extension"):
             with self.subTest(exercise=exercise_key):
                 self.app.exercise.set(EXERCISE_NAMES[exercise_key])
                 self.app.change_exercise()
                 self.app.side.set("本人左側")
+                self.verify_preparation()
 
                 self.app.start_video()
                 vd = self.app.viewer.video_dialog
@@ -116,9 +154,11 @@ class MVPFlowTests(unittest.TestCase):
 
     def test_trunk_opens_video_and_live_without_side_field(self):
         self.app.subject.set("subject-trunk")
-        self.app.stamp.set(STAMP)
+        self.app.session_date.set("2026-12-12")
+        self.app.session_time.set("10:00")
         self.app.exercise.set(EXERCISE_NAMES["trunk_side_bend"])
         self.app.change_exercise()
+        self.verify_preparation()
 
         self.app.video_button.invoke()
         vd = self.app.viewer.video_dialog
@@ -141,13 +181,14 @@ class MVPFlowTests(unittest.TestCase):
         self.assertIn("無法開始", self.app.message.get())
 
         self.app.subject.set("synthetic-test")
-        self.app.stamp.set("invalid")
+        self.app.session_date.set("2026-13-40")
         self.app.start_video()
         self.assertIsNone(self.app.viewer.video_dialog)
         self.assertIn("無法開始", self.app.message.get())
 
     def test_parallel_video_and_live_dialogs_are_blocked(self):
         self.app.subject.set("synthetic-live-test")
+        self.verify_preparation()
         self.app.start_live()
         self.assertIsNotNone(self.app.viewer.live_dialog)
         self.app.start_video()

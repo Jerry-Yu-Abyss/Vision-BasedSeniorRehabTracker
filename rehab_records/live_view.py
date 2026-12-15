@@ -31,6 +31,59 @@ EXERCISE_REASONS = {
 }
 
 
+def configure_live_styles(window):
+    """Use the web dashboard palette in this dialog's ttk styles."""
+    style = ttk.Style(window)
+    background = "#E0EDE0"
+    ink = "#29443C"
+    green = "#3C7D6B"
+    cream = "#FBF7EF"
+    font = ("Microsoft JhengHei UI", 11)
+    window.configure(background=background)
+    style.configure("Live.TFrame", background=background)
+    style.configure("Live.TLabel", background=background, foreground=ink, font=font)
+    style.configure("LiveTitle.TLabel", background=background, foreground=ink,
+                    font=("Microsoft JhengHei UI", 19, "bold"))
+    style.configure("LiveHint.TLabel", background=background, foreground="#72523E", font=font)
+    style.configure("LiveMetric.TLabel", background=cream, foreground=ink,
+                    font=("Microsoft JhengHei UI", 13, "bold"), padding=10)
+    style.configure("LivePreview.TLabel", background="#29443C", foreground=cream,
+                    font=("Microsoft JhengHei UI", 13), padding=8)
+    style.configure("Live.TLabelframe", background=cream, bordercolor="#A8CDBB", relief="solid")
+    style.configure("Live.TLabelframe.Label", background=cream, foreground=ink,
+                    font=("Microsoft JhengHei UI", 11, "bold"))
+    style.configure("LiveField.TLabel", background=cream, foreground=ink, font=font)
+    style.configure("LiveField.TFrame", background=cream)
+    style.configure("Live.TButton", background=cream, foreground=ink, padding=(12, 8), font=font)
+    style.map("Live.TButton", background=[("disabled", "#e0e7df"), ("pressed", "#A8CDBB"),
+                                        ("active", "#F1DDC6")],
+              foreground=[("disabled", "#71857D"), ("!disabled", ink)])
+    style.configure("LivePrimary.TButton", background=green, foreground="white",
+                    padding=(14, 8), font=("Microsoft JhengHei UI", 11, "bold"))
+    style.map("LivePrimary.TButton", background=[("disabled", "#e0e7df"), ("pressed", "#326958"),
+                                                ("active", "#347765")],
+              foreground=[("disabled", "#71857D"), ("!disabled", "white")])
+    style.configure("Live.TEntry", fieldbackground="white", foreground=ink, padding=5, font=font)
+    style.configure("Live.TCombobox", fieldbackground="white", background="#A8CDBB",
+                    foreground=ink, padding=5, font=font)
+    style.map("Live.TCombobox", fieldbackground=[("readonly", "white"), ("disabled", "#e0e7df")],
+              foreground=[("readonly", ink)])
+    style.configure("Live.TCheckbutton", background=background, foreground=ink, font=font, padding=4)
+    style.map("Live.TCheckbutton", background=[("active", background)])
+
+
+def apply_live_styles(widget):
+    """Style the widgets in this dialog, including the collapsed settings frame."""
+    styles = {"TFrame": "Live.TFrame", "TLabel": "Live.TLabel", "TButton": "Live.TButton",
+              "TEntry": "Live.TEntry", "TCombobox": "Live.TCombobox",
+              "TCheckbutton": "Live.TCheckbutton", "TLabelframe": "Live.TLabelframe"}
+    for child in widget.winfo_children():
+        if isinstance(child, (ttk.Frame, ttk.Label, ttk.Button, ttk.Entry, ttk.Combobox,
+                              ttk.Checkbutton, ttk.LabelFrame)):
+            child.configure(style=styles[child.winfo_class()])
+        apply_live_styles(child)
+
+
 class LiveDialog(tk.Toplevel):
     def __init__(self, parent, on_result, can_start=lambda: True, *, exercise="knee_extension", save_video_dir=None,
                  started_at=None):
@@ -81,7 +134,8 @@ class LiveDialog(tk.Toplevel):
         self.launch_results = queue.Queue()
         body = ttk.Frame(self, padding=12)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text=f"Camo 即時姿態與{self.exercise_label}", font=("Microsoft JhengHei UI", 18, "bold")).pack(anchor="w")
+        title_label = ttk.Label(body, text=f"Camo 即時姿態與{self.exercise_label}")
+        title_label.pack(anchor="w")
         connection = ttk.Frame(body)
         connection.pack(fill='x', pady=(5, 0))
         self.camo_button = ttk.Button(connection, text='開啟 Camo Studio', command=self.open_camo)
@@ -167,11 +221,13 @@ class LiveDialog(tk.Toplevel):
             if self.save_video_dir is not None else
             "沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。"
         )
-        ttk.Label(body, text=policy_text, wraplength=850, foreground="#946018").pack(anchor="w")
+        policy_label = ttk.Label(body, text=policy_text, wraplength=850)
+        policy_label.pack(anchor="w")
         footer = ttk.Frame(body)
         footer.pack(side="bottom", fill="x", pady=(8, 0))
         self.metrics = tk.StringVar(value="角度 — ｜ 可確認完整 — ｜ 姿態辨識尚未開始")
-        ttk.Label(footer, textvariable=self.metrics, font=("Microsoft JhengHei UI", 12, "bold"), wraplength=850).pack(anchor="w")
+        metric_label = ttk.Label(footer, textvariable=self.metrics, wraplength=850)
+        metric_label.pack(fill="x", anchor="w")
         self.message = tk.StringVar(value="本機已驗證 MSMF 可讀取 Camo；索引可能隨裝置變動，黑畫面時先核對 Camo 連線。")
         ttk.Label(footer, textvariable=self.message, wraplength=850).pack(anchor="w", pady=6)
         actions = ttk.Frame(footer)
@@ -186,7 +242,23 @@ class LiveDialog(tk.Toplevel):
         self.review_button.pack(side="right")
         self.preview = ttk.Label(body, text="手機畫面與復健部位骨架將顯示於此", anchor="center")
         self.preview.pack(fill="both", expand=True, pady=8)
-        ttk.Label(body, text=POSE_LEGEND, anchor='center').pack(fill='x')
+        legend_label = ttk.Label(body, text=POSE_LEGEND, anchor='center')
+        legend_label.pack(fill='x')
+        configure_live_styles(self)
+        apply_live_styles(self)
+        title_label.configure(style="LiveTitle.TLabel")
+        policy_label.configure(style="LiveHint.TLabel")
+        metric_label.configure(style="LiveMetric.TLabel")
+        self.preview.configure(style="LivePreview.TLabel")
+        self.start_button.configure(style="LivePrimary.TButton")
+        basic_fields.configure(style="LiveField.TFrame", padding=8)
+        for child in basic_fields.winfo_children():
+            if isinstance(child, ttk.Label):
+                child.configure(style="LiveField.TLabel")
+        for child in self.advanced_frame.winfo_children():
+            if isinstance(child, ttk.Label):
+                child.configure(style="LiveField.TLabel")
+        self.advanced_frame.configure(style="Live.TLabelframe")
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
 

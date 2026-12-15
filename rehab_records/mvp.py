@@ -86,7 +86,7 @@ def demo_record(exercise, sides, subject, started_at, limited=True):
 
 
 class RehabMVP:
-    def __init__(self, root, path=None, store=None):
+    def __init__(self, root, path=None, store=None, *, initial_session=None, analysis_mode=None):
         self.root = root
         self.store = store
         self.notebook = ttk.Notebook(root)
@@ -113,6 +113,49 @@ class RehabMVP:
             self.notebook.select(history)
         elif store is not None:
             self.viewer.load_store()
+        if initial_session is not None:
+            if analysis_mode not in ("live", "video"):
+                raise ValueError("工作台分析模式無效")
+            self._apply_web_session(initial_session)
+            self._bridge_analysis_mode = analysis_mode
+            self.root.withdraw()
+            self.root.after(100, self._start_bridge_analysis)
+            self.root.after(300, self._close_bridge_when_idle)
+
+    def _apply_web_session(self, context):
+        if not isinstance(context, dict) or context.get("exercise") not in EXERCISE_NAMES:
+            raise ValueError("工作台傳入的場次資料無效")
+        self.subject.set(context["subject"])
+        self.session_date.set(context["date"])
+        self.session_time.set(context["time"])
+        self.exercise.set(EXERCISE_NAMES[context["exercise"]])
+        self.change_exercise()
+        if context["exercise"] == "trunk_side_bend":
+            self.side.set("本人左右側")
+        else:
+            self.side.set("本人左側" if context["side"] == "left" else "本人右側")
+        self.change_side()
+        for key, variable in self.prep_check_vars.items():
+            variable.set(context["checks"][key] is True)
+        self._update_start_state()
+
+    def _start_bridge_analysis(self):
+        if self._bridge_analysis_mode == "live":
+            self.start_live()
+        else:
+            self.start_video()
+
+    def _close_bridge_when_idle(self):
+        if not self.root.winfo_exists():
+            return
+        active = []
+        for window in (self.viewer.live_dialog, self.viewer.video_dialog, *self.viewer.review_windows):
+            if window is not None and window.winfo_exists():
+                active.append(window)
+        if not active:
+            self.root.destroy()
+            return
+        self.root.after(300, self._close_bridge_when_idle)
 
     def build_preparation(self):
         page = self.preparation

@@ -567,8 +567,9 @@ class RecordViewer(ttk.Frame):
             self.task(lambda: export_records(snapshot, path), exported, "正在驗證並匯出…")
 
 
-def launch(path=None):
+def launch(path=None, *, initial_session=None, analysis_mode=None):
     from .mvp import RehabMVP
     root = tk.Tk()
-    RehabMVP(root, path, store=RecordStore())
+    app = RehabMVP(root, path, store=RecordStore(),
+                   initial_session=initial_session, analysis_mode=analysis_mode)
     root.mainloop()
