@@ -1,6 +1,7 @@
 """Shared main-thread preview fitting and settings scrolling for analysis dialogs."""
 
 import math
+import re
 import tkinter as tk
 
 
@@ -22,10 +23,24 @@ class PreviewSupport:
             import cv2
             import numpy as np
         except ImportError:
-            # Keep the GUI usable in standard-library-only environments.
+            # Tk subsample only accepts integers: both viewport sizes can end
+            # up at half-size. Fit RGB pixels directly without extra packages.
             source = tk.PhotoImage(master=self, data=self._preview_png)
-            factor = max(1, math.ceil(max(source.width()/width, source.height()/height)))
-            self.photo = source.subsample(factor, factor)
+            scale = min(width/source.width(), height/source.height(), 1)
+            target_width = max(1, int(source.width()*scale))
+            target_height = max(1, int(source.height()*scale))
+            ppm = source.tk.call(str(source), 'data', '-format', 'ppm')
+            header = re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\s', ppm)
+            pixels = memoryview(ppm)[header.end():]
+            offsets = [round(x*(source.width()-1)/max(1, target_width-1))*3
+                       for x in range(target_width)]
+            rows = []
+            for y in range(target_height):
+                start = round(y*(source.height()-1)/max(1, target_height-1))*source.width()*3
+                row = pixels[start:start+source.width()*3]
+                rows.append(b''.join(row[x:x+3] for x in offsets))
+            data = f'P6\n{target_width} {target_height}\n255\n'.encode('ascii') + b''.join(rows)
+            self.photo = tk.PhotoImage(master=self, data=data, format='PPM')
         else:
             frame = cv2.imdecode(np.frombuffer(self._preview_png, dtype=np.uint8), cv2.IMREAD_COLOR)
             if frame is None:

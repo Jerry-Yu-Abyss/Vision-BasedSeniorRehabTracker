@@ -1,6 +1,7 @@
 """Verify unified three-exercise start flow and metadata handoff in the MVP."""
 
 from pathlib import Path
+from datetime import datetime
 import tempfile
 import tkinter as tk
 import unittest
@@ -126,6 +127,9 @@ class MVPFlowTests(unittest.TestCase):
         self.app.subject.set("subject-unified")
         self.app.session_date.set("2026-12-12")
         self.app.session_time.set("10:00")
+        # The minute picker represents local wall time on each machine.
+        # CI runs in UTC while developers may run in Asia/Taipei.
+        expected_stamp = datetime(2026, 12, 12, 10, 0).astimezone().isoformat(timespec="seconds")
         for exercise_key in ("knee_extension", "elbow_flexion_extension"):
             with self.subTest(exercise=exercise_key):
                 self.app.exercise.set(EXERCISE_NAMES[exercise_key])
@@ -138,7 +142,7 @@ class MVPFlowTests(unittest.TestCase):
                 self.assertEqual(vd.exercise, exercise_key)
                 self.assertEqual(vd.values["subject"].get(), "subject-unified")
                 self.assertEqual(vd.values["side"].get(), "本人左側")
-                self.assertEqual(vd.values["started_at"].get(), STAMP)
+                self.assertEqual(vd.values["started_at"].get(), expected_stamp)
                 self.assertFalse(vd.confirmed.get())
                 self.assertFalse(vd.advanced_visible)
                 vd.close()
@@ -148,6 +152,7 @@ class MVPFlowTests(unittest.TestCase):
                 self.assertEqual(ld.exercise, exercise_key)
                 self.assertEqual(ld.values["subject"].get(), "subject-unified")
                 self.assertEqual(ld.values["side"].get(), "本人左側")
+                self.assertEqual(ld.started_at, expected_stamp)
                 self.assertFalse(ld.confirmed.get())
                 self.assertFalse(ld.advanced_visible)
                 ld.close()
