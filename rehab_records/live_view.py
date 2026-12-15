@@ -1,8 +1,11 @@
 """Tk live-preview dialog; all Tk state stays on the main thread."""
 
 import tkinter as tk
+import base64
 import queue
+import struct
 import threading
+import zlib
 from tkinter import ttk
 
 from .camo_launcher import launch_camo
@@ -31,6 +34,110 @@ EXERCISE_REASONS = {
 }
 
 
+def rounded_image(window, fill, outline, radius=12, size=(48, 36)):
+    """Create a transparent, antialiased surface for a stretchable ttk element."""
+    width, height = size
+    fill_rgb = bytes.fromhex(fill.lstrip("#"))
+    line_rgb = bytes.fromhex(outline.lstrip("#"))
+    pixels = bytearray()
+    samples = 3
+
+    def inside(x, y, inset):
+        left, top, right, bottom = inset, inset, width - inset, height - inset
+        if not (left <= x < right and top <= y < bottom):
+            return False
+        r = max(0, radius - inset)
+        dx = max(left + r - x, 0, x - (right - r))
+        dy = max(top + r - y, 0, y - (bottom - r))
+        return dx * dx + dy * dy <= r * r
+
+    for y in range(height):
+        pixels.append(0)
+        for x in range(width):
+            colors = []
+            for sy in range(samples):
+                for sx in range(samples):
+                    px, py = x + (sx + .5) / samples, y + (sy + .5) / samples
+                    if inside(px, py, 0):
+                        colors.append(fill_rgb if inside(px, py, 1) else line_rgb)
+            if colors:
+                pixels.extend(round(sum(c[channel] for c in colors) / len(colors)) for channel in range(3))
+                pixels.append(round(255 * len(colors) / (samples * samples)))
+            else:
+                pixels.extend((0, 0, 0, 0))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(bytes(pixels))) + chunk(b"IEND", b""))
+    return tk.PhotoImage(master=window, data=base64.b64encode(png))
+
+
+def configure_rounded_live_elements(window, style):
+    # ttk images use a fixed border so corners remain round as widgets resize.
+    root = window._root()
+    if hasattr(root, "_live_round_images"):
+        return
+    palette = {
+        "cream": ("#FBF7EF", "#d7dfd2"),
+        "active": ("#F1DDC6", "#d5b99c"),
+        "pressed": ("#A8CDBB", "#79a48e"),
+        "primary": ("#3C7D6B", "#3C7D6B"),
+        "primary_active": ("#347765", "#347765"),
+        "primary_pressed": ("#326958", "#326958"),
+        "disabled": ("#e0e7df", "#d3ddd3"),
+        "white": ("#ffffff", "#b8cdbf"),
+        "preview": ("#29443C", "#29443C"),
+    }
+    images = {key: rounded_image(window, *colors) for key, colors in palette.items()}
+    images["check_off"] = rounded_image(window, "#ffffff", "#79a48e", radius=7, size=(22, 22))
+    images["check_on"] = rounded_image(window, "#3C7D6B", "#3C7D6B", radius=7, size=(22, 22))
+    for x, y in ((5, 11), (6, 12), (7, 13), (8, 14), (9, 15),
+                 (10, 14), (11, 13), (12, 12), (13, 11), (14, 10), (15, 9), (16, 8)):
+        images["check_on"].put("#ffffff", to=(x, y, x + 2, y + 2))
+    root._live_round_images = images
+    style.element_create("LiveButton.surface", "image", images["cream"],
+                         ("disabled", images["disabled"]), ("pressed", images["pressed"]),
+                         ("active", images["active"]), border=12, sticky="nswe")
+    style.element_create("LivePrimary.surface", "image", images["primary"],
+                         ("disabled", images["disabled"]), ("pressed", images["primary_pressed"]),
+                         ("active", images["primary_active"]), border=12, sticky="nswe")
+    for name, color in (("LiveEntry.surface", "white"), ("LiveCard.surface", "cream"),
+                        ("LivePreview.surface", "preview")):
+        style.element_create(name, "image", images[color], border=12, sticky="nswe")
+    style.element_create("LiveCheck.indicator", "image", images["check_off"],
+                         ("selected", images["check_on"]))
+
+    def button_layout(surface):
+        return [(surface, {"sticky": "nswe", "children": [
+            ("Button.focus", {"sticky": "nswe", "children": [
+                ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})
+            ]})
+        ]})]
+
+    style.layout("Live.TButton", button_layout("LiveButton.surface"))
+    style.layout("LivePrimary.TButton", button_layout("LivePrimary.surface"))
+    style.layout("Live.TEntry", [("LiveEntry.surface", {"sticky": "nswe", "children": [
+        ("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})
+    ]})])
+    style.layout("Live.TCombobox", [("LiveEntry.surface", {"sticky": "nswe", "children": [
+        ("Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+        ("Combobox.padding", {"sticky": "nswe", "children": [("Combobox.textarea", {"sticky": "nswe"})]})
+    ]})])
+    for name, surface in (("LiveMetric.TLabel", "LiveCard.surface"), ("LivePreview.TLabel", "LivePreview.surface")):
+        style.layout(name, [(surface, {"sticky": "nswe", "children": [
+            ("Label.padding", {"sticky": "nswe", "children": [("Label.label", {"sticky": "nswe"})]})
+        ]})])
+    style.layout("Live.TLabelframe", [("LiveCard.surface", {"sticky": "nswe"})])
+    style.layout("LiveField.TFrame", [("LiveCard.surface", {"sticky": "nswe"})])
+    style.layout("Live.TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+        ("LiveCheck.indicator", {"side": "left", "sticky": ""}),
+        ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+            ("Checkbutton.label", {"sticky": "nswe"})]})
+    ]})])
+
+
 def configure_live_styles(window):
     """Use the web dashboard palette in this dialog's ttk styles."""
     style = ttk.Style(window)
@@ -45,9 +152,9 @@ def configure_live_styles(window):
     style.configure("LiveTitle.TLabel", background=background, foreground=ink,
                     font=("Microsoft JhengHei UI", 19, "bold"))
     style.configure("LiveHint.TLabel", background=background, foreground="#72523E", font=font)
-    style.configure("LiveMetric.TLabel", background=cream, foreground=ink,
+    style.configure("LiveMetric.TLabel", background=background, foreground=ink,
                     font=("Microsoft JhengHei UI", 13, "bold"), padding=10)
-    style.configure("LivePreview.TLabel", background="#29443C", foreground=cream,
+    style.configure("LivePreview.TLabel", background=background, foreground=cream,
                     font=("Microsoft JhengHei UI", 13), padding=8)
     style.configure("Live.TLabelframe", background=cream, bordercolor="#A8CDBB", relief="solid")
     style.configure("Live.TLabelframe.Label", background=cream, foreground=ink,
@@ -70,6 +177,7 @@ def configure_live_styles(window):
               foreground=[("readonly", ink)])
     style.configure("Live.TCheckbutton", background=background, foreground=ink, font=font, padding=4)
     style.map("Live.TCheckbutton", background=[("active", background)])
+    configure_rounded_live_elements(window, style)
 
 
 def apply_live_styles(widget):
