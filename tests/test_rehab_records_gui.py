@@ -106,6 +106,20 @@ class RecordViewerTests(unittest.TestCase):
             if compact.winfo_exists():
                 viewer.close()
 
+    def test_resizing_record_window_keeps_table_details_and_feedback_visible(self):
+        self.viewer.set_records(load_records(EXAMPLES / "t8-records.json"), "test")
+        self.root.deiconify()
+        for geometry in ("900x620", "1120x740", "964x648"):
+            with self.subTest(geometry=geometry):
+                self.root.geometry(geometry)
+                self.root.update()
+                for widget in (self.viewer.table, self.viewer.detail, self.viewer.feedback_label):
+                    self.assertTrue(widget.winfo_ismapped())
+                    self.assertGreater(widget.winfo_height(), 20)
+                    self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(),
+                                         self.root.winfo_rooty() + self.root.winfo_height())
+                self.assertGreater(self.viewer.detail.winfo_height(), 30)
+
     @unittest.skipUnless(os.name == "nt", "Windows launcher")
     def test_launcher_runs_from_another_directory(self):
         launcher = Path(__file__).resolve().parents[1] / "start_records.cmd"

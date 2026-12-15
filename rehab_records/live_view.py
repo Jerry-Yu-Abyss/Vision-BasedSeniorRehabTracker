@@ -2,6 +2,7 @@
 
 import tkinter as tk
 import base64
+import math
 import queue
 import struct
 import threading
@@ -156,6 +157,7 @@ def configure_live_styles(window):
                     font=("Microsoft JhengHei UI", 13, "bold"), padding=10)
     style.configure("LivePreview.TLabel", background=background, foreground=cream,
                     font=("Microsoft JhengHei UI", 13), padding=8)
+    style.configure("LivePreview.TFrame", background="#29443C")
     style.configure("Live.TLabelframe", background=cream, bordercolor="#A8CDBB", relief="solid")
     style.configure("Live.TLabelframe.Label", background=cream, foreground=ink,
                     font=("Microsoft JhengHei UI", 11, "bold"))
@@ -225,8 +227,8 @@ class LiveDialog(tk.Toplevel):
          guide_text, confirm_text, self.ok_hint) = descriptions[exercise]
         self.reasons = EXERCISE_REASONS[exercise]
         self.title(f"Camo 即時{self.exercise_label}｜試驗版")
-        self.geometry("900x760")
-        self.minsize(820, 680)
+        self.geometry(f"{min(1080, self.winfo_screenwidth()-60)}x{min(760, self.winfo_screenheight()-100)}")
+        self.minsize(820, 620)
         self.on_result = on_result
         self.can_start = can_start
         self.save_video_dir = save_video_dir
@@ -238,6 +240,9 @@ class LiveDialog(tk.Toplevel):
         self.focus_region = None
         self.closing = False
         self.photo = None
+        self._preview_png = None
+        self._preview_resize_id = None
+        self._preview_render_key = None
         self.launching = False
         self.launch_results = queue.Queue()
         body = ttk.Frame(self, padding=12)
@@ -249,12 +254,42 @@ class LiveDialog(tk.Toplevel):
         self.camo_button = ttk.Button(connection, text='開啟 Camo Studio', command=self.open_camo)
         self.camo_button.pack(side='left')
         ttk.Label(connection, text='① 開啟 Camo → ② 手機連線並核對畫面 → ③ 開始即時分析').pack(side='left', padx=8)
-        ttk.Label(body, text=guide_text, wraplength=850).pack(anchor="w", pady=5)
+        # The viewport gets the remaining space; image dimensions never request
+        # more layout space or displace the persistent stop/cancel controls.
+        workspace = ttk.Frame(body)
+        workspace.pack(fill="both", expand=True, pady=(8, 0))
+        workspace.columnconfigure(0, weight=1)
+        workspace.rowconfigure(0, weight=1)
+        self.preview_area = ttk.Frame(workspace, width=1, height=1)
+        self.preview_area.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        self.preview = ttk.Label(self.preview_area, text="手機畫面與復健部位骨架將顯示於此", anchor="center", wraplength=300)
+        self.preview.place(relwidth=1, relheight=1)
+        self.preview.bind("<Configure>", self._queue_preview_resize)
+        legend_label = ttk.Label(workspace, text=POSE_LEGEND, anchor="center", wraplength=500)
+        legend_label.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+
+        settings_shell = ttk.Frame(workspace, width=310)
+        settings_shell.grid(row=0, column=1, rowspan=2, sticky="ns")
+        settings_shell.grid_propagate(False)
+        settings_shell.rowconfigure(0, weight=1)
+        settings_shell.columnconfigure(0, weight=1)
+        self.settings_canvas = tk.Canvas(settings_shell, width=288, highlightthickness=0, background="#E0EDE0")
+        self.settings_canvas.grid(row=0, column=0, sticky="nsew")
+        settings_scroll = ttk.Scrollbar(settings_shell, orient="vertical", command=self.settings_canvas.yview)
+        settings_scroll.grid(row=0, column=1, sticky="ns")
+        self.settings_canvas.configure(yscrollcommand=settings_scroll.set)
+        settings_panel = ttk.Frame(self.settings_canvas)
+        settings_window = self.settings_canvas.create_window(0, 0, window=settings_panel, anchor="nw")
+        settings_panel.bind("<Configure>", lambda _e: self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all")))
+        self.settings_canvas.bind("<Configure>", lambda e: self.settings_canvas.itemconfigure(settings_window, width=e.width))
+        guide_label = ttk.Label(body, text=guide_text, wraplength=850)
+        guide_label.pack(anchor="w", pady=5, before=workspace)
+        body.bind("<Configure>", lambda e: guide_label.configure(wraplength=max(1, e.width-24)))
         self.values = {}
         self.inputs = []
         defaults = self.settings_type()
 
-        basic_fields = ttk.Frame(body)
+        basic_fields = ttk.Frame(settings_panel)
         basic_fields.pack(fill="x", pady=(2, 4))
         basic_entries = [("subject", "個案代碼", "test-person-001", None)]
         if not self.is_trunk:
@@ -263,19 +298,19 @@ class LiveDialog(tk.Toplevel):
                 "" if self.is_elbow else "本人右側", list(LIVE_SIDES),
             ))
         for column, (key, label, default, choices) in enumerate(basic_entries):
-            basic_fields.columnconfigure(column, weight=1)
-            ttk.Label(basic_fields, text=label).grid(row=0, column=column, sticky="w")
+            basic_fields.columnconfigure(0, weight=1)
+            ttk.Label(basic_fields, text=label).grid(row=column*2, column=0, sticky="w")
             variable = tk.StringVar(value=default)
             widget = (ttk.Combobox(basic_fields, textvariable=variable, values=choices, state="readonly", width=20)
                       if choices else ttk.Entry(basic_fields, textvariable=variable, width=20))
-            widget.grid(row=1, column=column, sticky="ew", padx=(0, 8), pady=(2, 0))
+            widget.grid(row=column*2+1, column=0, sticky="ew", pady=(2, 6))
             self.values[key] = variable
             self.inputs.append(widget)
 
         self.advanced_visible = False
-        self.advanced_toggle = ttk.Button(body, text="▶ 進階設定（鏡頭與工程參數）", command=self.toggle_advanced)
+        self.advanced_toggle = ttk.Button(settings_panel, text="▶ 進階設定", command=self.toggle_advanced)
         self.advanced_toggle.pack(anchor="w", pady=(2, 4))
-        self.advanced_frame = ttk.LabelFrame(body, text="進階鏡頭與工程參數（預設值已套用，非必要可收合）", padding=8)
+        self.advanced_frame = ttk.LabelFrame(settings_panel, text="進階鏡頭與工程參數", padding=8)
         if self.is_trunk:
             adv_entries = (
                 ("index", "鏡頭索引（本機 Camo 為 1）", "1", None),
@@ -303,12 +338,12 @@ class LiveDialog(tk.Toplevel):
                 adv_entries.append(("hold_ms", "達標維持（毫秒）", str(defaults.hold_ms), None))
             self.float_fields = ("start_angle", "target_angle", "excursion", "visibility")
         for i, (key, label, default, choices) in enumerate(adv_entries):
-            row, column = divmod(i, 4)
+            row, column = divmod(i, 2)
             self.advanced_frame.columnconfigure(column, weight=1)
-            ttk.Label(self.advanced_frame, text=label).grid(row=row * 2, column=column, sticky="w", pady=(3, 0))
+            ttk.Label(self.advanced_frame, text=label, wraplength=120).grid(row=row * 2, column=column, sticky="w", pady=(3, 0))
             variable = tk.StringVar(value=default)
-            widget = (ttk.Combobox(self.advanced_frame, textvariable=variable, values=choices, state="readonly", width=20)
-                      if choices else ttk.Entry(self.advanced_frame, textvariable=variable, width=20))
+            widget = (ttk.Combobox(self.advanced_frame, textvariable=variable, values=choices, state="readonly", width=9)
+                      if choices else ttk.Entry(self.advanced_frame, textvariable=variable, width=9))
             widget.grid(row=row * 2 + 1, column=column, sticky="ew", padx=(0, 8))
             self.values[key] = variable
             self.inputs.append(widget)
@@ -316,28 +351,32 @@ class LiveDialog(tk.Toplevel):
         self.confirmed = tk.BooleanVar(value=False)
         if self.is_trunk:
             self.mirrored = tk.BooleanVar(value=defaults.mirrored)
-            self.mirror_button = ttk.Checkbutton(body, text="輸入畫面已左右鏡像", variable=self.mirrored)
+            self.mirror_button = ttk.Checkbutton(settings_panel, text="輸入畫面已左右鏡像", variable=self.mirrored)
             self.mirror_button.pack(anchor="w", pady=(4, 0))
             self.inputs.append(self.mirror_button)
             self.mirrored.trace_add("write", lambda *_: self.confirmed.set(False))
         elif self.is_elbow:
             self.values["side"].trace_add("write", lambda *_: self.confirmed.set(False))
-        self.confirm_button = ttk.Checkbutton(body, text=confirm_text, variable=self.confirmed)
+        self.confirm_button = ttk.Checkbutton(settings_panel, text=confirm_text.replace("，", "\n"), variable=self.confirmed)
         self.confirm_button.pack(anchor="w", pady=(4, 4))
         policy_text = (
             "沿用影片版試驗參數與計次規則；尚非臨床驗證。預設同步錄影至本機紀錄庫以便回看，取消或失敗時不保留影像。"
             if self.save_video_dir is not None else
             "沿用影片版試驗參數與計次規則；尚非臨床驗證。不自動錄影；本場次停止後可加入紀錄並匯出 JSON。"
         )
-        policy_label = ttk.Label(body, text=policy_text, wraplength=850)
+        policy_label = ttk.Label(settings_panel, text=policy_text, wraplength=270)
         policy_label.pack(anchor="w")
         footer = ttk.Frame(body)
-        footer.pack(side="bottom", fill="x", pady=(8, 0))
+        footer.pack(side="bottom", fill="x", pady=(8, 0), before=workspace)
         self.metrics = tk.StringVar(value="角度 — ｜ 可確認完整 — ｜ 姿態辨識尚未開始")
         metric_label = ttk.Label(footer, textvariable=self.metrics, wraplength=850)
         metric_label.pack(fill="x", anchor="w")
         self.message = tk.StringVar(value="本機已驗證 MSMF 可讀取 Camo；索引可能隨裝置變動，黑畫面時先核對 Camo 連線。")
-        ttk.Label(footer, textvariable=self.message, wraplength=850).pack(anchor="w", pady=6)
+        message_label = ttk.Label(footer, textvariable=self.message, wraplength=850)
+        message_label.pack(anchor="w", pady=6)
+        footer.bind("<Configure>", lambda e: (
+            metric_label.configure(wraplength=max(1, e.width-16)),
+            message_label.configure(wraplength=max(1, e.width-16))))
         actions = ttk.Frame(footer)
         actions.pack(fill="x")
         self.start_button = ttk.Button(actions, text="開始即時分析", command=self.start)
@@ -348,16 +387,13 @@ class LiveDialog(tk.Toplevel):
         self.cancel_button.pack(side="left")
         self.review_button = ttk.Button(actions, text="同步回看", command=self.review, state="disabled")
         self.review_button.pack(side="right")
-        self.preview = ttk.Label(body, text="手機畫面與復健部位骨架將顯示於此", anchor="center")
-        self.preview.pack(fill="both", expand=True, pady=8)
-        legend_label = ttk.Label(body, text=POSE_LEGEND, anchor='center')
-        legend_label.pack(fill='x')
         configure_live_styles(self)
         apply_live_styles(self)
         title_label.configure(style="LiveTitle.TLabel")
         policy_label.configure(style="LiveHint.TLabel")
         metric_label.configure(style="LiveMetric.TLabel")
         self.preview.configure(style="LivePreview.TLabel")
+        self.preview_area.configure(style="LivePreview.TFrame")
         self.start_button.configure(style="LivePrimary.TButton")
         basic_fields.configure(style="LiveField.TFrame", padding=8)
         for child in basic_fields.winfo_children():
@@ -367,17 +403,81 @@ class LiveDialog(tk.Toplevel):
             if isinstance(child, ttk.Label):
                 child.configure(style="LiveField.TLabel")
         self.advanced_frame.configure(style="Live.TLabelframe")
+        scroll_widgets = [self.settings_canvas, settings_panel]
+        while scroll_widgets:
+            widget = scroll_widgets.pop()
+            scroll_widgets.extend(widget.winfo_children())
+            if not isinstance(widget, ttk.Combobox):
+                widget.bind("<MouseWheel>", self._scroll_settings)
+                widget.bind("<Button-4>", self._scroll_settings)
+                widget.bind("<Button-5>", self._scroll_settings)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.poll_id = self.after(60, self.poll)
+
+    def _queue_preview_resize(self, event=None):
+        if self._preview_png is not None and self._preview_resize_id is None and not self.closing:
+            self._preview_resize_id = self.after_idle(self._render_preview)
+
+    def _render_preview(self):
+        self._preview_resize_id = None
+        if self._preview_png is None or self.closing:
+            return
+        width = max(1, self.preview.winfo_width() - 24)
+        height = max(1, self.preview.winfo_height() - 24)
+        key = (self._preview_png, width, height)
+        if key == self._preview_render_key:
+            return
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            # Keep the GUI usable in standard-library-only environments.
+            source = tk.PhotoImage(master=self, data=self._preview_png)
+            factor = max(1, math.ceil(max(source.width()/width, source.height()/height)))
+            self.photo = source.subsample(factor, factor)
+        else:
+            frame = cv2.imdecode(np.frombuffer(self._preview_png, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                raise ValueError("無法解碼鏡頭預覽")
+            source_height, source_width = frame.shape[:2]
+            scale = min(width/source_width, height/source_height, 1)
+            size = (max(1, int(source_width*scale)), max(1, int(source_height*scale)))
+            frame = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            ppm = f"P6\n{size[0]} {size[1]}\n255\n".encode("ascii") + rgb.tobytes()
+            self.photo = tk.PhotoImage(master=self, data=ppm, format="PPM")
+        # Some Tk themes send Configure again when the image changes, even
+        # though place() keeps the viewport size. Do not redraw that same frame.
+        self._preview_render_key = key
+        self.preview.configure(image=self.photo, text="")
+
+    def _clear_preview(self, text):
+        if self._preview_resize_id is not None:
+            self.after_cancel(self._preview_resize_id)
+            self._preview_resize_id = None
+        self._preview_png = None
+        self._preview_render_key = None
+        self.preview.configure(image="", text=text)
+        self.photo = None
 
     def toggle_advanced(self):
         self.advanced_visible = not self.advanced_visible
         if self.advanced_visible:
             self.advanced_frame.pack(fill="x", pady=(0, 6), after=self.advanced_toggle)
-            self.advanced_toggle.configure(text="▼ 隱藏進階設定（鏡頭與工程參數）")
+            self.advanced_toggle.configure(text="▼ 收合進階設定")
         else:
             self.advanced_frame.pack_forget()
-            self.advanced_toggle.configure(text="▶ 進階設定（鏡頭與工程參數）")
+            self.advanced_toggle.configure(text="▶ 進階設定")
+
+    def _scroll_settings(self, event):
+        if getattr(event, "num", None) in (4, 5):
+            steps = -1 if event.num == 4 else 1
+        elif event.delta:
+            steps = -int(math.copysign(max(1, abs(event.delta)//120), event.delta))
+        else:
+            return
+        self.settings_canvas.yview_scroll(steps, "units")
+        return "break"
 
     def set_running(self, running):
         self.running = running
@@ -422,8 +522,7 @@ class LiveDialog(tk.Toplevel):
             return
         self.analysis = None
         self.review_button.configure(state="disabled")
-        self.photo = None
-        self.preview.configure(image="", text="正在連接鏡頭並載入姿態模型…")
+        self._clear_preview("正在連接鏡頭並載入姿態模型…")
         self.metrics.set("角度 — ｜ 可確認完整 — ｜ 等待影像")
         self.set_running(True)
         self.message.set("正在連接 Camo 與載入模型；可隨時取消，請保持手機 App 開啟。")
@@ -435,6 +534,9 @@ class LiveDialog(tk.Toplevel):
         self.camo_button.configure(state='disabled')
         self.start_button.configure(state='disabled')
         self.message.set('正在開啟 Camo Studio…')
+        # Paint the disabled controls before the launcher starts. Only geometry
+        # and drawing run here; user events and network work remain outside.
+        self.update_idletasks()
 
         def worker():
             try:
@@ -470,8 +572,8 @@ class LiveDialog(tk.Toplevel):
         if self.running:
             preview, outcome = self.session.poll()
             if preview is not None and self.session.stop_at is None:
-                self.photo = tk.PhotoImage(data=preview['png'])
-                self.preview.configure(image=self.photo, text="")
+                self._preview_png = preview['png']
+                self._queue_preview_resize()
                 if self.is_trunk:
                     angle = format_trunk_angle(preview['angle'])
                     by_side = preview.get('complete_by_side') or {'left': 0, 'right': 0}
@@ -488,8 +590,7 @@ class LiveDialog(tk.Toplevel):
             if outcome is not None:
                 result, error = outcome
                 self.set_running(False)
-                self.photo = None
-                self.preview.configure(image="", text="鏡頭已停止；可重新開始新場次")
+                self._clear_preview("鏡頭已停止；可重新開始新場次")
                 if error:
                     self.metrics.set("本場次未產生有效小結")
                     self.message.set(f"分析失敗：{error}。原有紀錄保留，可重試。")
@@ -515,6 +616,7 @@ class LiveDialog(tk.Toplevel):
                     else:
                         self.message.set("已加入紀錄與小結；尚未寫入檔案，請回主畫面核對並匯出 JSON。")
         if self.closing and not self.running:
+            self._clear_preview("")
             self.destroy()
             release_tk_vars(self)
             return
@@ -535,5 +637,6 @@ class LiveDialog(tk.Toplevel):
             if window.winfo_exists():
                 window.close()
         self.after_cancel(self.poll_id)
+        self._clear_preview("")
         self.destroy()
         release_tk_vars(self)

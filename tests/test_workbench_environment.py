@@ -73,7 +73,10 @@ class EnvironmentManagerTests(unittest.TestCase):
 
     def test_catalog_reports_paths_profiles_and_download_state(self):
         result = self.manager.catalog()
-        self.assertEqual({p["id"] for p in result["profiles"]}, {"base", "documents", "pose-cpu", "knee-video"})
+        profiles = {profile["id"]: profile for profile in result["profiles"]}
+        self.assertEqual(set(profiles), {"base", "documents", "rehab-web", "pose-cpu", "knee-video"})
+        self.assertEqual(profiles["rehab-web"]["packages"], ["pywebview==6.2.1"])
+        self.assertEqual(profiles["rehab-web"]["models"], [])
         self.assertEqual(result["python_executable"], sys.executable)
         self.assertEqual(result["environments_path"], str(self.root / ".venvs"))
         self.assertFalse(result["models"][0]["downloaded"])
