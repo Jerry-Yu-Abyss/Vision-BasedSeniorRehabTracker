@@ -162,7 +162,7 @@ def _open_video_writer(cv2, target_dir, width, height, fps=20.0):
 def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
                    stop=None, progress=None, model_path=MODEL_PATH, max_frames=None,
                    focus_region=None, exercise="knee_extension",
-                   save_video_dir=None, record_id=None):
+                   save_video_dir=None, record_id=None, started_at=None):
     """Synchronous core for the child process and opt-in hardware smoke tests.
 
     Only a normal stop returns a record. Capture/inference errors raise and
@@ -207,7 +207,7 @@ def analyse_camera(index=1, *, backend=None, side, subject_id, settings=None,
     first_at = None
     last_ms = -1
     preview_at = -1.0
-    started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    started_at = started_at or datetime.now().astimezone().isoformat(timespec="seconds")
     identity = uuid.uuid4().hex
     resolved_record_id = record_id or ("live-" + identity)
     record_video = save_video_dir is not None

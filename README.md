@@ -34,6 +34,12 @@
 
 雙擊 `start_records.cmd`，或使用 `.venvs/rehab-dev/Scripts/python.exe -m rehab_records gui`。在練習準備頁選擇伸膝並核對準備項目，或從紀錄頁按「Camo 即時伸膝…」，接入手機畫面、姿態骨架與既有伸膝計次。即時視窗可按「開啟 Camo Studio」啟動 Windows 已安裝的 Camo，再於手機完成連線、核對 Camo 預覽後按「開始即時分析」。本機測得 Camo 為鏡頭索引 1、MSMF 後端，其他電腦須核對裝置索引。
 
+### HTML／PyWebView 視覺試作
+
+此試作使用 HTML、CSS、JavaScript 呈現「開始記錄」「紀錄小結」「跨日趨勢」三個頁籤，配色採柔和療癒風；場次驗證、分析器呼叫、紀錄讀寫仍由 Python 執行。雙擊 `start_records_web.cmd`，或以安裝了 `rehab-web` 套件組的 Python 執行 `python -m rehab_records web`。Windows 需具備 Microsoft Edge WebView2 Runtime。
+
+Web 版的場次資料與人工核對完成後，可直接選擇 Camo 即時或影片分析；個案、動作、側別與時間會帶入既有 Python 分析模組，分析器的攝影機預覽、影片選擇及逐格同步回看視窗目前仍由 Tkinter 呈現，尚未完成所有視窗的 HTML 化。分析結束後，Web 版會重新載入本機紀錄。原有 `start_records.cmd` 仍可啟動完整 Tkinter 版本。
+
 在練習準備頁選擇「坐姿單側屈伸肘」，可由「使用屈伸肘影片…」選擇本機檔案，或按「Camo 即時屈伸肘…」接入手機即時畫面；皆須先選擇本人活動側並核對側拍。分析用同側肩、肘、腕的影像內角，依達標維持與伸回計次，影片模式並可同步回看及匯出逐幀證據。
 
 選擇「坐姿軀幹側彎」後可按「使用軀幹側彎影片…」或「Camo 即時軀幹側彎…」。請用單人坐姿正面取景，確認雙肩、雙髖可見及鏡像狀態。可分別設定左右目標角度，側彎達標維持並穩定回正後計次，左右次數分別列入紀錄；影片模式可逐幀回看。

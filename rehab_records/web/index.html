@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>復健紀錄｜健康療癒工作台</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">✳</span><div><strong>復健紀錄</strong><small>動作與歷程工作台</small></div></div>
+      <nav aria-label="主要導覽">
+        <button class="nav-item active" data-view="start"><span>01</span>開始記錄</button>
+        <button class="nav-item" data-view="history"><span>02</span>紀錄小結</button>
+        <button class="nav-item" data-view="trends"><span>03</span>跨日趨勢</button>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span><span>資料儲存於本機</span></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow">REHABILITATION RECORDS</p><h1 id="page-title">開始記錄</h1></div>
+        <div class="top-actions">
+          <span class="source-pill" id="source-label">正在載入本機資料…</span>
+          <button class="button secondary" id="refresh-button">⟳ <span>重新載入</span></button>
+        </div>
+      </header>
+
+      <section class="welcome-card">
+        <div><span class="welcome-icon">☘</span><div><h2>每一步，都看得見</h2><p>整理復健紀錄與活動度變化，方便回顧每次練習。</p></div></div>
+        <span class="welcome-note">本機處理・人工確認</span>
+      </section>
+
+      <section id="start-view" class="page-view">
+        <div class="start-layout">
+          <article class="panel session-panel">
+            <div class="panel-heading"><div><span class="step-kicker">SESSION SETUP</span><h2>建立復健場次</h2><p>填妥場次資料，再完成拍攝前核對。</p></div><span class="step-number">01</span></div>
+            <div class="form-grid">
+              <label class="field span-2">個案代碼（去識別）<input id="subject-input" type="text" autocomplete="off" placeholder="輸入個案代碼"></label>
+              <label class="field">復健動作<select id="exercise-input"></select></label>
+              <label class="field">本人側別<select id="side-input"><option value="right">本人右側</option><option value="left">本人左側</option></select></label>
+              <label class="field">紀錄日期<input id="date-input" type="date"></label>
+              <label class="field">開始時間<select id="time-input"></select></label>
+            </div>
+
+            <div class="check-section">
+              <div class="subheading"><div><span class="step-kicker">BEFORE YOU BEGIN</span><h3>拍攝前人工核對</h3></div><span id="check-count" class="count-badge">0／3 項已核對</span></div>
+              <p class="helper-text">請依現場狀況確認；有一項尚未就緒時，先調整設備或姿勢再開始。</p>
+              <label class="check-row"><input type="checkbox" data-check="seat"><span class="custom-check">✓</span><span><strong>坐穩，椅子固定</strong><small>椅子穩固、不滑動，受測者坐姿安定。</small></span></label>
+              <label class="check-row"><input type="checkbox" data-check="feet"><span class="custom-check">✓</span><span><strong>雙腳位置清楚</strong><small>雙腳平放地面；鏡頭看得到活動部位。</small></span></label>
+              <label class="check-row"><input type="checkbox" data-check="view"><span class="custom-check">✓</span><span><strong>取景與動作側正確</strong><small>關節沒有遮擋，拍攝方向符合所選動作。</small></span></label>
+              <div class="readiness" id="readiness-message">尚有 3 項準備未核對。</div>
+            </div>
+            <div class="analysis-actions">
+              <button class="button primary action-button" id="live-button" disabled><span>●</span><span id="live-label">Camo 即時伸膝分析</span></button>
+              <button class="button secondary action-button" id="video-button" disabled><span>▶</span><span id="video-label">使用伸膝影片分析</span></button>
+            </div>
+            <p class="fine-print">人工核對不會寫入測量結果。開始後會使用既有分析模組；模型判讀仍需由操作人員確認。</p>
+          </article>
+
+          <article class="panel guide-panel">
+            <div class="panel-heading"><div><span class="step-kicker">CAMERA GUIDE</span><h2 id="guide-title">拍攝位置</h2><p id="guide-caption">側面拍攝，鏡頭約髖部高度</p></div><span class="detail-leaf">✳</span></div>
+            <div class="guide-illustration" id="guide-illustration" aria-hidden="true">
+              <svg viewBox="0 0 440 250" role="img">
+                <defs><linearGradient id="guide-bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#edf5ed"/><stop offset="1" stop-color="#f8f8f0"/></linearGradient></defs>
+                <rect x="0" y="0" width="440" height="250" rx="18" fill="url(#guide-bg)"/>
+                <path class="guide-floor" d="M34 205H406"/><path class="guide-chair" d="M146 153h104m-93 0v52m80-52v52m-80-50h80"/>
+                <circle class="guide-person" cx="199" cy="49" r="17"/><path class="guide-person" d="M199 67v70m0-46-31 22m31-22 30 16m-30 30 37 17m-37-17-10 45m47-28 4 21"/>
+                <circle class="guide-joint" cx="199" cy="137" r="6"/><circle class="guide-joint" cx="236" cy="155" r="6"/><circle class="guide-joint" cx="240" cy="198" r="6"/>
+                <path class="guide-lens" d="M332 91h31l17 16v29l-17 16h-31l-17-16v-29z"/><circle class="guide-lens-eye" cx="348" cy="122" r="11"/><path class="guide-lens-leg" d="M347 152v24m0-5-14 20m14-20 15 20"/>
+                <path class="guide-ray" d="M319 122h-47"/><text class="guide-label" x="348" y="75" text-anchor="middle">鏡頭</text>
+              </svg>
+            </div>
+            <div class="guide-details"><span class="guide-tag" id="camera-tag">側面取景</span><h3 id="points-title">確認以下部位完整入鏡</h3><p id="points-text">頭頂至雙腳；活動側髖、膝、踝清楚可見。</p></div>
+            <div class="movement-card"><span>動作順序</span><strong id="sequence-text">屈膝起始 → 小腿伸出 → 到個人目標 → 放回起始</strong><p id="tip-text">伸直後停留仍是同一次；只調整腳位不計次。</p></div>
+            <div class="info-banner"><span>i</span><p id="support-text">請在分析視窗核對鏡頭、本人側別與取景。</p></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="history-view" class="page-view hidden">
+        <section class="metrics-grid" aria-label="摘要統計">
+          <article class="metric-card"><span class="metric-icon mint">◷</span><div><span>符合條件的場次</span><strong id="metric-sessions">0</strong></div><small>場</small></article>
+          <article class="metric-card"><span class="metric-icon green">✓</span><div><span>可確認完整</span><strong id="metric-complete">0</strong></div><small>次</small></article>
+          <article class="metric-card"><span class="metric-icon peach">↗</span><div><span>最新活動度 ROM</span><strong id="metric-rom">—</strong></div><small>度</small></article>
+          <article class="metric-card"><span class="metric-icon pale">!</span><div><span>含資料缺漏</span><strong id="metric-gaps">0</strong></div><small>場</small></article>
+        </section>
+        <div class="content-grid">
+          <article class="panel records-panel">
+            <div class="panel-heading"><div><span class="step-kicker">SESSION HISTORY</span><h2>復健場次</h2><p>選取一筆紀錄查看詳細結果</p></div><span class="count-badge" id="record-count">0 筆</span></div>
+            <div class="filters">
+              <label>個案代碼<select id="filter-subject"><option value="">全部</option></select></label>
+              <label>動作<select id="filter-exercise"><option value="">全部</option></select></label>
+              <label>側別<select id="filter-side"><option value="">全部</option><option value="left">本人左側</option><option value="right">本人右側</option></select></label>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>日期與時間</th><th>動作</th><th>側別</th><th>狀態</th></tr></thead><tbody id="records-body"></tbody></table></div>
+            <div class="empty-state" id="empty-state"><span>☘</span><strong>還沒有顯示紀錄</strong><p>請重新載入本機紀錄庫，或開啟 JSON 紀錄檔。</p><button class="button secondary" id="open-button">開啟 JSON</button></div>
+          </article>
+          <article class="panel detail-panel">
+            <div class="panel-heading"><div><span class="step-kicker">SESSION SUMMARY</span><h2>場次小結</h2><p id="detail-subtitle">選取左側場次查看</p></div><span class="detail-leaf">✳</span></div>
+            <div class="detail-metrics">
+              <div><span>可確認完整</span><strong id="detail-complete">—</strong></div>
+              <div><span>部分完成</span><strong id="detail-partial">—</strong></div>
+              <div><span>缺漏區段</span><strong id="detail-gaps">—</strong></div>
+              <div><span>活動度 ROM</span><strong id="detail-rom">—</strong></div>
+            </div>
+            <div class="chart-heading"><div><h3>本次動作時間分布</h3><span>依事件起訖時間呈現</span></div><span class="legend"><i></i>完整 <i class="legend-partial"></i>部分 <i class="legend-gap"></i>缺漏</span></div>
+            <div class="event-chart" id="event-chart"><div class="chart-placeholder">選取場次後顯示事件時間分布</div></div>
+            <div class="history-actions"><button class="button secondary" id="history-open-button">開啟 JSON</button><button class="button primary" id="export-button">匯出目前清單</button></div>
+            <p class="data-note" id="detail-note">「—」代表紀錄未提供該項資料，不代表 0。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel trend-panel page-view hidden" id="trends-view">
+        <div class="panel-heading"><div><span class="step-kicker">PROGRESS OVER TIME</span><h2>跨場次活動度趨勢</h2><p>依個案、動作與側別查看紀錄中的 ROM</p></div></div>
+        <div class="trend-controls">
+          <label>個案代碼<select id="trend-subject"></select></label>
+          <label>動作<select id="trend-exercise"></select></label>
+          <label>側別<select id="trend-side"><option value="left">本人左側</option><option value="right">本人右側</option></select></label>
+        </div>
+        <div class="trend-legend"><span><i class="line-swatch"></i>活動度 ROM（度）</span><span>只繪製紀錄中有提供數值的場次</span></div>
+        <div class="trend-chart" id="trend-chart"></div>
+        <p class="data-note">ROM 是每場次摘要值；此圖不代表逐影格角度曲線，也不補上缺失資料。</p>
+      </section>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+</body>
+</html>

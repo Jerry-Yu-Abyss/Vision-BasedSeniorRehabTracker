@@ -16,6 +16,13 @@
       "models": []
     },
     {
+      "id": "rehab-web",
+      "title": "復健紀錄 HTML 工作台（試作）",
+      "description": "PyWebView 桌面容器與 HTML/CSS/JavaScript 紀錄總覽；Windows 使用 Edge WebView2 Runtime。",
+      "packages": ["pywebview==6.2.1"],
+      "models": []
+    },
+    {
       "id": "pose-cpu",
       "title": "姿態辨識原型（選配）",
       "description": "MediaPipe 與 OpenCV CPU 原型環境及 Pose Landmarker Lite。僅提供選配，不代表專題已選定模型或通過準確度驗證。",

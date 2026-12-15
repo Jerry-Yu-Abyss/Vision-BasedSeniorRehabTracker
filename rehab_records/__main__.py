@@ -12,6 +12,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     gui = commands.add_parser("gui", help="開啟 Tkinter MVP：練習準備、三動作合成示範與紀錄小結")
     gui.add_argument("input", nargs="?")
+    gui.add_argument("--session-json-stdin", action="store_true", help=argparse.SUPPRESS)
+    gui.add_argument("--analysis-mode", choices=("live", "video"), help=argparse.SUPPRESS)
+    commands.add_parser("web", help="開啟 PyWebView HTML 復健紀錄與趨勢工作台（試作）")
     validate = commands.add_parser("validate", help="驗證單筆 JSON 或紀錄陣列")
     validate.add_argument("input")
     export = commands.add_parser("export", help="驗證後以 JSON 陣列原子替換指定輸出檔")
@@ -28,7 +31,15 @@ def main(argv=None):
     try:
         if arguments.command == "gui":
             from .gui import launch
-            launch(arguments.input)
+            initial_session = json.load(sys.stdin) if arguments.session_json_stdin else None
+            if arguments.analysis_mode and initial_session is None:
+                raise ValueError("分析模式需要由工作台提供場次資料")
+            launch(arguments.input, initial_session=initial_session,
+                   analysis_mode=arguments.analysis_mode)
+            return 0
+        if arguments.command == "web":
+            from .webview_app import launch_web
+            launch_web()
             return 0
         records = load_records(arguments.input)
         if arguments.command == "query":

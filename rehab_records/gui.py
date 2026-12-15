@@ -94,11 +94,13 @@ class RecordViewer(ttk.Frame):
         root.minsize(900, 620)
         style = ttk.Style(root)
         style.theme_use("clam")
-        style.configure(".", font=("Microsoft JhengHei UI", 10), background="#f5f7fb")
+        style.configure(".", font=("Microsoft JhengHei UI", 11), background="#f5f7fb")
         style.configure("Title.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#19364b")
         style.configure("Metric.TLabel", font=("Microsoft JhengHei UI", 18, "bold"), foreground="#116d78")
-        style.configure("Treeview", rowheight=24, background="white", fieldbackground="white")
-        style.configure("Treeview.Heading", padding=4, font=("Microsoft JhengHei UI", 10, "bold"))
+        style.configure("TButton", padding=(10, 7))
+        style.configure("TNotebook.Tab", padding=(12, 8))
+        style.configure("Treeview", rowheight=30, background="white", fieldbackground="white")
+        style.configure("Treeview.Heading", padding=6, font=("Microsoft JhengHei UI", 11, "bold"))
         style.map("Treeview", background=[("selected", "#d8edef")], foreground=[("selected", "#19364b")])
         ttk.Label(self, text="復健動作紀錄", style="Title.TLabel").pack(anchor="w")
         ttk.Label(self, text="載入紀錄 → 選擇條件 → 檢視小結與缺漏 → 匯出驗證", foreground="#586b7c").pack(anchor="w", pady=(2, 6))
@@ -148,24 +150,32 @@ class RecordViewer(ttk.Frame):
 
         self.match_label = tk.StringVar(value="尚無紀錄，請載入範例或 JSON。")
         ttk.Label(self, textvariable=self.match_label).pack(anchor="w", pady=(6, 4))
-        table_frame = ttk.Frame(self)
-        table_frame.pack(fill="x")
+        # Share the remaining height: larger fonts must not push event details
+        # below the window on a 1024x768 display.
+        results = ttk.Frame(self)
+        results.pack(fill="both", expand=True)
+        results.columnconfigure(0, weight=1)
+        results.rowconfigure(0, weight=1, minsize=45)
+        results.rowconfigure(4, weight=2, minsize=80)
+        table_frame = ttk.Frame(results)
+        table_frame.grid(row=0, column=0, sticky="nsew")
         columns = ("date", "exercise", "side", "status", "complete", "gap")
         self.table = ttk.Treeview(table_frame, columns=columns, show="headings", height=3, selectmode="browse")
         for key, title, width in zip(columns, ("日期／時間", "動作", "本人側別", "狀態", "可確認完整", "缺漏段"),
                                      (190, 230, 170, 110, 110, 90)):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, minwidth=75, stretch=True)
-        self.table.pack(side="left", fill="x", expand=True)
+        self.table.pack(side="left", fill="both", expand=True)
         scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.table.yview)
         scroll.pack(side="right", fill="y")
         self.table.configure(yscrollcommand=scroll.set)
         self.table.bind("<<TreeviewSelect>>", self.show_selection)
 
         self.selected_title = tk.StringVar(value="選擇一筆紀錄查看結果")
-        ttk.Label(self, textvariable=self.selected_title, font=("Microsoft JhengHei UI", 11, "bold")).pack(anchor="w", pady=(8, 4))
-        cards = ttk.Frame(self)
-        cards.pack(fill="x")
+        ttk.Label(results, textvariable=self.selected_title, font=("Microsoft JhengHei UI", 11, "bold")).grid(
+            row=1, column=0, sticky="w", pady=(8, 4))
+        cards = ttk.Frame(results)
+        cards.grid(row=2, column=0, sticky="ew")
         self.metrics = {}
         for column, (key, title) in enumerate((("confirmed_complete", "可確認完整（次）"), ("partial", "部分完成（次）"),
                                                ("gap_segments", "缺漏（段）"), ("actual_complete_total", "實際完整總數（次）"),
@@ -176,9 +186,10 @@ class RecordViewer(ttk.Frame):
             self.metrics[key] = tk.StringVar(value="—")
             ttk.Label(card, textvariable=self.metrics[key], style="Metric.TLabel").pack(anchor="w")
         self.notice = tk.StringVar(value="")
-        ttk.Label(self, textvariable=self.notice, foreground="#9a5017", wraplength=1040).pack(anchor="w", pady=4)
-        detail_frame = ttk.LabelFrame(self, text="事件與來源", padding=6)
-        detail_frame.pack(fill="both", expand=True)
+        ttk.Label(results, textvariable=self.notice, foreground="#9a5017", wraplength=1040).grid(
+            row=3, column=0, sticky="w", pady=4)
+        detail_frame = ttk.LabelFrame(results, text="事件與來源", padding=6)
+        detail_frame.grid(row=4, column=0, sticky="nsew")
         self.detail = tk.Text(detail_frame, height=3, wrap="word", font=("Microsoft JhengHei UI", 10),
                               background="white", relief="flat", state="disabled")
         self.detail.pack(side="left", fill="both", expand=True)
@@ -188,7 +199,7 @@ class RecordViewer(ttk.Frame):
         self.feedback = tk.StringVar(value="就緒。請從「01 開始紀錄」開啟分析，或在此載入既有 JSON 紀錄。")
         self.feedback_label = ttk.Label(self, textvariable=self.feedback, wraplength=1040)
         self.feedback_label.pack(anchor="w", pady=(6, 0))
-        self.feedback_label.pack_configure(side="bottom", fill="x", before=detail_frame)
+        self.feedback_label.pack_configure(side="bottom", fill="x", before=results)
         if parent is not None:
             self.configure(padding=10)
             for widget in self.winfo_children():
@@ -327,7 +338,7 @@ class RecordViewer(ttk.Frame):
         self._dialogs.add(self.video_dialog)
         return self.video_dialog
 
-    def open_live(self, *, exercise="knee_extension"):
+    def open_live(self, *, exercise="knee_extension", started_at=None):
         if self.busy:
             self.feedback.set("紀錄正在讀寫，請完成後再開啟即時鏡頭。")
             return
@@ -344,7 +355,7 @@ class RecordViewer(ttk.Frame):
         from .live_view import LiveDialog
         save_dir = self.store.sessions_dir if self.store is not None else None
         self.live_dialog = LiveDialog(self.root, self.accept_live, can_start=lambda: not self.busy,
-                                      exercise=exercise, save_video_dir=save_dir)
+                                      exercise=exercise, save_video_dir=save_dir, started_at=started_at)
         self._dialogs.add(self.live_dialog)
         return self.live_dialog
 
@@ -565,8 +576,9 @@ class RecordViewer(ttk.Frame):
             self.task(lambda: export_records(snapshot, path), exported, "正在驗證並匯出…")
 
 
-def launch(path=None):
+def launch(path=None, *, initial_session=None, analysis_mode=None):
     from .mvp import RehabMVP
     root = tk.Tk()
-    RehabMVP(root, path, store=RecordStore())
+    app = RehabMVP(root, path, store=RecordStore(),
+                   initial_session=initial_session, analysis_mode=analysis_mode)
     root.mainloop()

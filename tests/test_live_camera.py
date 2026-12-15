@@ -433,6 +433,183 @@ class LiveGuiTests(unittest.TestCase):
         self.assertLessEqual(self.dialog.stop_button.winfo_rooty() + self.dialog.stop_button.winfo_height(),
                              self.dialog.winfo_rooty() + self.dialog.winfo_height())
 
+    def corner_preview_png(self, width=720, height=360):
+        image = tk.PhotoImage(master=self.dialog, width=width, height=height)
+        image.put('#202020', to=(0, 0, width, height))
+        for color, box in (
+            ('#ff0000', (0, 0, 16, 16)),
+            ('#00ff00', (width - 16, 0, width, 16)),
+            ('#0000ff', (0, height - 16, 16, height)),
+            ('#ffff00', (width - 16, height - 16, width, height)),
+        ):
+            image.put(color, to=box)
+        # Tcl's image data command also works with Python 3.10's PhotoImage.
+        return image.tk.call(str(image), 'data', '-format', 'png')
+
+    def deliver_preview(self, png):
+        preview = dict(png=png, time_ms=2500, angle=120.0, phase='準備中',
+                       reason=None, complete=0, complete_by_side={'left': 0, 'right': 0}, fps=24.0)
+        with mock.patch.object(self.dialog.session, 'poll', return_value=(preview, None)):
+            self.poll()
+        self.dialog.update()
+
+    def assert_preview_contains_full_image(self, source_width, source_height):
+        photo = self.dialog.photo
+        self.assertIsNotNone(photo)
+        self.assertGreater(photo.width(), 0)
+        self.assertGreater(photo.height(), 0)
+        self.assertLessEqual(photo.width(), self.dialog.preview.winfo_width())
+        self.assertLessEqual(photo.height(), self.dialog.preview.winfo_height())
+        self.assertLessEqual(abs(photo.width() * source_height - photo.height() * source_width),
+                             max(source_width, source_height))
+        for position, color in (
+            ((0, 0), (255, 0, 0)),
+            ((photo.width() - 1, 0), (0, 255, 0)),
+            ((0, photo.height() - 1), (0, 0, 255)),
+            ((photo.width() - 1, photo.height() - 1), (255, 255, 0)),
+        ):
+            self.assertEqual(photo.get(*position), color)
+
+    def test_preview_preserves_all_corners_and_aspect_for_landscape_portrait_and_square(self):
+        self.dialog.geometry('820x680')
+        self.dialog.update()
+        self.start()
+        for width, height in ((720, 360), (202, 360), (360, 360)):
+            with self.subTest(width=width, height=height):
+                self.deliver_preview(self.corner_preview_png(width, height))
+                self.assert_preview_contains_full_image(width, height)
+        self.dialog.cancel()
+        self.poll()
+
+    def test_preview_resizes_without_waiting_for_another_camera_frame(self):
+        self.dialog.geometry('820x680')
+        self.dialog.update()
+        self.start()
+        self.deliver_preview(self.corner_preview_png())
+        small_size = (self.dialog.photo.width(), self.dialog.photo.height())
+        self.dialog.geometry('1080x820')
+        self.dialog.update()
+        large_size = (self.dialog.photo.width(), self.dialog.photo.height())
+        self.assertGreater(large_size[0], small_size[0])
+        self.assertGreater(large_size[1], small_size[1])
+        self.assert_preview_contains_full_image(720, 360)
+        self.dialog.geometry('820x680')
+        self.dialog.update()
+        self.assertEqual((self.dialog.photo.width(), self.dialog.photo.height()), small_size)
+        self.assert_preview_contains_full_image(720, 360)
+        self.dialog.cancel()
+        self.poll()
+
+    def test_three_exercises_keep_preview_and_controls_visible_with_advanced_settings(self):
+        for exercise in ('knee_extension', 'elbow_flexion_extension', 'trunk_side_bend'):
+            with self.subTest(exercise=exercise):
+                self.dialog.close()
+                self.dialog = self.viewer.open_live(exercise=exercise)
+                self.dialog.geometry('820x680')
+                if exercise == 'elbow_flexion_extension':
+                    self.dialog.values['side'].set('本人右側')
+                self.dialog.update()
+                self.start()
+                self.deliver_preview(self.corner_preview_png())
+                before = (self.dialog.preview.winfo_width(), self.dialog.preview.winfo_height())
+                self.dialog.toggle_advanced()
+                self.dialog.update()
+                self.assertTrue(self.dialog.advanced_visible)
+                self.assertEqual((self.dialog.preview.winfo_width(), self.dialog.preview.winfo_height()), before)
+                self.assertGreater(self.dialog.preview.winfo_height(), 200)
+                self.assert_preview_contains_full_image(720, 360)
+                for widget in (self.dialog.preview, self.dialog.stop_button, self.dialog.cancel_button):
+                    self.assertTrue(widget.winfo_ismapped())
+                    self.assertGreaterEqual(widget.winfo_rootx(), self.dialog.winfo_rootx())
+                    self.assertGreaterEqual(widget.winfo_rooty(), self.dialog.winfo_rooty())
+                    self.assertLessEqual(widget.winfo_rootx() + widget.winfo_width(),
+                                         self.dialog.winfo_rootx() + self.dialog.winfo_width())
+                    self.assertLessEqual(widget.winfo_rooty() + widget.winfo_height(),
+                                         self.dialog.winfo_rooty() + self.dialog.winfo_height())
+                self.dialog.cancel()
+                self.poll()
+
+    def test_preview_uses_tk_fallback_when_optional_runtime_is_unavailable(self):
+        self.dialog.geometry('820x680')
+        self.dialog.update()
+        self.start()
+        png = self.corner_preview_png()
+        with mock.patch.dict('sys.modules', {'cv2': None, 'numpy': None}):
+            self.deliver_preview(png)
+            self.assert_preview_contains_full_image(720, 360)
+        self.dialog.cancel()
+        self.poll()
+
+    def test_sidebar_scroll_reaches_confirmation_without_cropping_preview(self):
+        self.dialog.geometry('820x620')
+        self.dialog.update()
+        before = (self.dialog.preview.winfo_width(), self.dialog.preview.winfo_height())
+        self.dialog.toggle_advanced()
+        self.dialog.update()
+        canvas = self.dialog.settings_canvas
+        toggle = self.dialog.advanced_toggle
+        self.assertGreaterEqual(toggle.winfo_rootx(), canvas.winfo_rootx())
+        self.assertGreaterEqual(toggle.winfo_rooty(), canvas.winfo_rooty())
+        self.assertLessEqual(toggle.winfo_rootx() + toggle.winfo_width(),
+                             canvas.winfo_rootx() + canvas.winfo_width())
+        self.assertLessEqual(toggle.winfo_rooty() + toggle.winfo_height(),
+                             canvas.winfo_rooty() + canvas.winfo_height())
+        initial_scroll = canvas.yview()[0]
+        confirm = self.dialog.confirm_button
+        for _ in range(40):
+            canvas.event_generate('<MouseWheel>', delta=-120, x=5, y=5)
+            self.dialog.update()
+            if (confirm.winfo_rooty() >= canvas.winfo_rooty()
+                    and confirm.winfo_rooty() + confirm.winfo_height()
+                    <= canvas.winfo_rooty() + canvas.winfo_height()):
+                break
+        self.assertGreater(canvas.yview()[0], initial_scroll)
+        self.assertGreaterEqual(confirm.winfo_rootx(), canvas.winfo_rootx())
+        self.assertGreaterEqual(confirm.winfo_rooty(), canvas.winfo_rooty())
+        self.assertLessEqual(confirm.winfo_rootx() + confirm.winfo_width(),
+                             canvas.winfo_rootx() + canvas.winfo_width())
+        self.assertLessEqual(confirm.winfo_rooty() + confirm.winfo_height(),
+                             canvas.winfo_rooty() + canvas.winfo_height())
+        self.assertEqual((self.dialog.preview.winfo_width(), self.dialog.preview.winfo_height()), before)
+
+    def test_stop_cancel_and_failure_clear_preview_before_retry(self):
+        for finish in ('stop', 'cancel', 'failure'):
+            with self.subTest(finish=finish):
+                self.start()
+                self.assertIsNone(self.dialog.photo)
+                self.assertIsNone(self.dialog._preview_png)
+                self.deliver_preview(self.corner_preview_png())
+                self.assertIsNotNone(self.dialog.photo)
+                if finish == 'cancel':
+                    self.dialog.cancel()
+                else:
+                    self.dialog.session.outcome = (None, 'camera disconnected' if finish == 'failure' else None)
+                    if finish == 'stop':
+                        self.dialog.stop()
+                self.poll()
+                self.dialog.update()
+                self.assertFalse(self.dialog.running)
+                self.assertIsNone(self.dialog.photo)
+                self.assertIsNone(self.dialog._preview_png)
+                self.assertFalse(self.dialog.preview.cget('image'))
+
+    def test_close_cancels_pending_preview_redraw(self):
+        self.dialog.update()
+        self.start()
+        self.deliver_preview(self.corner_preview_png())
+        before = set(self.root.tk.splitlist(self.root.tk.call('after', 'info')))
+        self.dialog._queue_preview_resize()
+        pending = set(self.root.tk.splitlist(self.root.tk.call('after', 'info'))) - before
+        self.assertTrue(pending)
+        self.dialog.close()
+        self.poll()
+        self.assertFalse(self.dialog.winfo_exists())
+        self.assertIsNone(self.dialog.photo)
+        self.assertIsNone(self.dialog._preview_png)
+        remaining = set(self.root.tk.splitlist(self.root.tk.call('after', 'info')))
+        self.assertTrue(pending.isdisjoint(remaining))
+        self.root.update()
+
     def wait_launch(self):
         deadline = time.monotonic() + 3
         while self.dialog.launching and time.monotonic() < deadline:
