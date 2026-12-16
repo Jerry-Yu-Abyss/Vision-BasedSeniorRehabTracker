@@ -1,5 +1,5 @@
 (() => {
-  const state = { records: [], source: "", names: {}, selected: null, view: "start", defaults: null };
+  const state = { records: [], subjects: [], reviewable: new Set(), source: "", names: {}, selected: null, view: "start", defaults: null };
   const $ = (selector) => document.querySelector(selector);
   const exerciseKeys = ["knee_extension", "elbow_flexion_extension", "trunk_side_bend"];
   const guides = {
@@ -22,6 +22,107 @@
   let activeOption = -1;
   let searchText = "";
   let searchTimer;
+  let subjectPopup = null;
+  let subjectActive = -1;
+  let subjectItems = [];
+
+  function closeSubjectPopup() {
+    const input = $("#subject-input");
+    if (input) {
+      input.removeAttribute("aria-controls");
+      input.removeAttribute("aria-activedescendant");
+      input.setAttribute("aria-expanded", "false");
+    }
+    subjectPopup?.remove();
+    subjectPopup = null;
+    subjectActive = -1;
+    subjectItems = [];
+  }
+
+  function highlightSubjectOption(index) {
+    if (!subjectPopup || index < 0 || index >= subjectPopup.children.length) return;
+    subjectPopup.children[subjectActive]?.classList.remove("is-active");
+    subjectActive = index;
+    const item = subjectPopup.children[index];
+    item.classList.add("is-active");
+    $("#subject-input")?.setAttribute("aria-activedescendant", item.id);
+    if (item.offsetTop < subjectPopup.scrollTop) subjectPopup.scrollTop = item.offsetTop;
+    else if (item.offsetTop + item.offsetHeight > subjectPopup.scrollTop + subjectPopup.clientHeight) {
+      subjectPopup.scrollTop = item.offsetTop + item.offsetHeight - subjectPopup.clientHeight;
+    }
+  }
+
+  function chooseSubject(value) {
+    const input = $("#subject-input");
+    if (!input) return;
+    input.value = value;
+    closeSubjectPopup();
+    setReadiness();
+  }
+
+  function positionSubjectPopup() {
+    const input = $("#subject-input");
+    if (!subjectPopup || !input) return;
+    const rect = ($("#subject-combo") || input).getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 8;
+    const above = rect.top - 8;
+    const useAbove = below < 160 && above > below;
+    const available = Math.max(48, useAbove ? above : below);
+    subjectPopup.style.width = `${rect.width}px`;
+    subjectPopup.style.maxHeight = `${Math.min(320, available)}px`;
+    subjectPopup.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - rect.width - 4))}px`;
+    subjectPopup.style.top = `${useAbove ? rect.top - subjectPopup.offsetHeight - 4 : rect.bottom + 4}px`;
+  }
+
+  function showSubjectPopup(showAll = false) {
+    const input = $("#subject-input");
+    if (!input) return;
+    closeSelect();
+    closeSubjectPopup();
+    const query = showAll ? "" : input.value.trim().toLocaleLowerCase();
+    const matches = state.subjects.filter((subject) => !query || subject.toLocaleLowerCase().includes(query));
+    if (!matches.length) {
+      if (!showAll) return;
+      matches.push("");
+    }
+    const popup = document.createElement("div");
+    popup.id = "subject-select-popup";
+    popup.className = "select-popup";
+    popup.setAttribute("role", "listbox");
+    popup.style.fontSize = getComputedStyle(input).fontSize;
+    popup.style.fontFamily = getComputedStyle(input).fontFamily;
+    subjectPopup = popup;
+    subjectItems = matches[0] === "" ? [] : matches;
+    const currentValue = input.value.trim();
+    if (!subjectItems.length) {
+      const empty = document.createElement("div");
+      empty.className = "select-popup-option";
+      empty.setAttribute("role", "option");
+      empty.setAttribute("aria-disabled", "true");
+      empty.textContent = "尚無歷史個案代碼";
+      popup.append(empty);
+    } else {
+      subjectItems.forEach((subject, index) => {
+        const item = document.createElement("div");
+        item.id = `subject-option-${index}`;
+        item.className = "select-popup-option";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(subject === currentValue));
+        item.textContent = subject;
+        item.addEventListener("pointerdown", (event) => event.preventDefault());
+        item.addEventListener("click", () => chooseSubject(subject));
+        popup.append(item);
+      });
+    }
+    document.body.append(popup);
+    input.setAttribute("aria-controls", popup.id);
+    input.setAttribute("aria-expanded", "true");
+    positionSubjectPopup();
+    if (subjectItems.length) {
+      const selectedIndex = subjectItems.indexOf(currentValue);
+      highlightSubjectOption(selectedIndex >= 0 ? selectedIndex : 0);
+    }
+  }
 
   function closeSelect() {
     if (openSelect) {
@@ -61,6 +162,7 @@
 
   function showSelect(select) {
     if (select.disabled) return;
+    closeSubjectPopup();
     closeSelect();
     openSelect = select;
     select.focus();
@@ -99,6 +201,7 @@
   }
 
   document.addEventListener("pointerdown", (event) => {
+    if (!subjectPopup?.contains(event.target) && !$("#subject-combo")?.contains(event.target)) closeSubjectPopup();
     if (selectPopup?.contains(event.target)) return;
     const select = event.target.closest("select");
     if (!select) { closeSelect(); return; }
@@ -150,9 +253,13 @@
   document.addEventListener("focusout", (event) => {
     if (event.target === openSelect) closeSelect();
   });
-  window.addEventListener("resize", closeSelect);
+  window.addEventListener("resize", () => {
+    closeSelect();
+    positionSubjectPopup();
+  });
   window.addEventListener("scroll", (event) => {
     if (event.target !== selectPopup && openSelect) closeSelect();
+    if (event.target !== subjectPopup && subjectPopup) closeSubjectPopup();
   }, true);
 
   document.addEventListener("pointerdown", (event) => {
@@ -213,7 +320,8 @@
     const currentSubject = $("#filter-subject").value;
     const currentExercise = $("#filter-exercise").value;
     const currentTrendSubject = $("#trend-subject").value;
-    const subjects = [...new Set(state.records.map((record) => record.subject_id))].sort();
+    const subjects = [...new Set(state.records.map((record) => record.subject_id).filter(Boolean))].sort();
+    state.subjects = subjects;
     fillSelect("#filter-subject", [["", "全部個案"], ...subjects.map((value) => [value, value])]);
     fillSelect("#filter-exercise", [["", "全部動作"], ...exerciseKeys.map((key) => [key, state.names.exerciseNames[key]])]);
     $("#filter-subject").value = subjects.includes(currentSubject) ? currentSubject : "";
@@ -259,6 +367,28 @@
         } else cell.textContent = value;
         row.append(cell);
       });
+      const reviewCell = document.createElement("td");
+      if (state.reviewable.has(record.record_id)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "review-pill";
+        button.textContent = "▶ 回看影片";
+        button.title = "開啟同步回看視窗（含本機影片與骨架標註）";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          state.selected = record.record_id;
+          updateOverview();
+          renderDetail(record);
+          openReview(record.record_id);
+        });
+        reviewCell.append(button);
+      } else {
+        const empty = document.createElement("span");
+        empty.className = "review-none";
+        empty.textContent = "無影片";
+        reviewCell.append(empty);
+      }
+      row.append(reviewCell);
       row.addEventListener("click", () => { state.selected = record.record_id; updateOverview(); renderDetail(record); });
       $("#records-body").append(row);
     }
@@ -269,14 +399,27 @@
   }
 
   function clearDetail() {
-    $("#detail-subtitle").textContent = "選取左側場次查看";
+    $("#detail-subtitle").textContent = "選取上方場次查看";
     for (const id of ["detail-complete", "detail-partial", "detail-gaps", "detail-rom"]) $("#" + id).textContent = "—";
     $("#event-chart").innerHTML = '<div class="chart-placeholder">選取場次後顯示事件時間分布</div>';
     $("#detail-note").textContent = "「—」代表紀錄未提供該項資料，不代表 0。";
+    const reviewButton = $("#review-button");
+    if (reviewButton) {
+      reviewButton.disabled = true;
+      reviewButton.title = "請先選取含有本機影片與逐格證據的場次";
+    }
   }
 
   function renderDetail(record) {
     const summary = summaryFor(record);
+    const canReview = state.reviewable.has(record.record_id);
+    const reviewButton = $("#review-button");
+    if (reviewButton) {
+      reviewButton.disabled = !canReview;
+      reviewButton.title = canReview
+        ? "開啟同步回看視窗（含本機影片與骨架標註）"
+        : "此筆紀錄沒有對應的影片與逐格證據，無法同步回看";
+    }
     $("#detail-subtitle").textContent = `${state.names.exerciseNames[record.exercise] || record.exercise} · ${stamp(record.started_at)}`;
     $("#detail-complete").textContent = metric(summary?.confirmed_complete, " 次");
     $("#detail-partial").textContent = metric(summary?.partial, " 次");
@@ -350,6 +493,7 @@
 
   function receiveRecords(data) {
     state.records = data.records || [];
+    state.reviewable = new Set(data.reviewableIds || []);
     state.source = data.source || "本機紀錄庫";
     state.names = data;
     $("#source-label").textContent = state.source;
@@ -362,7 +506,11 @@
 
   document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
     state.view = button.dataset.view;
-    document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      const active = item === button;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-selected", String(active));
+    });
     $("#start-view").classList.toggle("hidden", state.view !== "start");
     $("#history-view").classList.toggle("hidden", state.view !== "history");
     $("#trends-view").classList.toggle("hidden", state.view !== "trends");
@@ -375,10 +523,54 @@
     try { receiveRecords(await window.pywebview.api.load_store()); toast("已重新載入本機紀錄。"); }
     catch (error) { toast(`載入失敗：${error.message || error}`); }
   });
+  async function openReview(recordId) {
+    if (!recordId) return;
+    try {
+      await window.pywebview.api.open_review(recordId);
+      toast("已開啟同步回看視窗。");
+    } catch (error) {
+      toast(`無法開啟同步回看：${error.message || error}`);
+    }
+  }
   async function openJson() {
     try { receiveRecords(await window.pywebview.api.open_json()); }
     catch (error) { toast(`無法開啟紀錄：${error.message || error}`); }
   }
+  $("#review-button").addEventListener("click", () => openReview(state.selected));
+  const subjectInput = $("#subject-input");
+  const subjectToggle = $("#subject-toggle");
+  subjectInput.addEventListener("focus", () => { if (state.subjects.length) showSubjectPopup(false); });
+  subjectInput.addEventListener("click", () => { if (state.subjects.length && !subjectPopup) showSubjectPopup(false); });
+  subjectInput.addEventListener("input", () => {
+    setReadiness();
+    if (state.subjects.length) showSubjectPopup(false);
+  });
+  subjectInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && subjectPopup) { event.preventDefault(); closeSubjectPopup(); return; }
+    if (event.key === "Tab") { closeSubjectPopup(); return; }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!state.subjects.length) return;
+      event.preventDefault();
+      if (!subjectPopup) { showSubjectPopup(false); return; }
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      highlightSubjectOption(Math.max(0, Math.min(subjectItems.length - 1, subjectActive + step)));
+      return;
+    }
+    if (event.key === "Enter" && subjectPopup && subjectItems[subjectActive]) {
+      event.preventDefault();
+      chooseSubject(subjectItems[subjectActive]);
+    }
+  });
+  subjectInput.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (document.activeElement !== subjectInput && !$("#subject-combo")?.contains(document.activeElement)) closeSubjectPopup();
+    }, 0);
+  });
+  subjectToggle.addEventListener("pointerdown", (event) => event.preventDefault());
+  subjectToggle.addEventListener("click", () => {
+    if (subjectPopup) closeSubjectPopup();
+    else { subjectInput.focus({ preventScroll: true }); showSubjectPopup(true); }
+  });
   $("#open-button").addEventListener("click", openJson);
   $("#history-open-button").addEventListener("click", openJson);
   $("#export-button").addEventListener("click", async () => {
@@ -444,7 +636,7 @@
     exercise.addEventListener("change", () => updateExerciseGuide(true));
     $("#side-input").addEventListener("change", () => { document.querySelectorAll("[data-check]").forEach((input) => { input.checked = false; }); setReadiness(); });
     document.querySelectorAll("[data-check]").forEach((input) => input.addEventListener("change", setReadiness));
-    ["#subject-input", "#date-input", "#time-input"].forEach((selector) => $(selector).addEventListener("input", setReadiness));
+    ["#date-input", "#time-input"].forEach((selector) => $(selector).addEventListener("input", setReadiness));
     $("#time-input").addEventListener("change", setReadiness);
     $("#live-button").addEventListener("click", () => launchAnalysis("live"));
     $("#video-button").addEventListener("click", () => launchAnalysis("video"));

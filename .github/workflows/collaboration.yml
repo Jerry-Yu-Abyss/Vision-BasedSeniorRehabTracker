@@ -28,8 +28,8 @@ jobs:
           python - <<'PY'
           import os, re
           branch = os.environ['PR_BRANCH']
-          if not re.fullmatch(r'feature/[1-9][0-9]*-[a-z0-9]+(?:-[a-z0-9]+)*', branch):
-              raise SystemExit('Use feature/<issue>-<slug> for team work.')
+          if not re.fullmatch(r'feature/(?:[1-9][0-9]*|no-issue)-[a-z0-9]+(?:-[a-z0-9]+)*', branch):
+              raise SystemExit('Use feature/<issue>-<slug>, or feature/no-issue-<slug> for work explicitly without an issue.')
           PY
       - name: Test collaboration tools
         run: python -m unittest discover -s tests -v

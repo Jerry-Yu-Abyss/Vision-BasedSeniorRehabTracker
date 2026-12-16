@@ -389,3 +389,23 @@ class ReviewWindow(tk.Toplevel):
         self.after_cancel(self.poll_id)
         self.destroy()
         release_tk_vars(self)
+
+
+def launch_review(record_id, *, store_dir=None):
+    """Open the synchronized review window for one saved session in RecordStore."""
+    from .store import RecordStore
+
+    store = RecordStore(store_dir) if store_dir is not None else RecordStore()
+    analysis, video_path = store.load_session_review(record_id)
+    root = tk.Tk()
+    root.withdraw()
+    window = ReviewWindow(root, analysis=analysis, video_path=str(video_path))
+
+    def close_all():
+        if window.winfo_exists():
+            window.close()
+        if root.winfo_exists():
+            root.destroy()
+
+    window.protocol("WM_DELETE_WINDOW", close_all)
+    root.mainloop()
