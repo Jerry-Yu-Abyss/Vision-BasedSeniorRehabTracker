@@ -39,9 +39,14 @@ class RecordsApi:
         return self.snapshot()
 
     def snapshot(self):
+        reviewable = [
+            item["record_id"]
+            for item in self._records
+            if self._store.has_session_review(item["record_id"])
+        ]
         return {"records": deepcopy(self._records), "source": self._source,
                 "exerciseNames": EXERCISE_NAMES, "sideNames": SIDE_NAMES,
-                "statusNames": STATUS_NAMES}
+                "statusNames": STATUS_NAMES, "reviewableIds": reviewable}
 
     def load_store(self):
         return self._set_records(self._store.load_all(), str(self._store.records_path))
@@ -78,6 +83,21 @@ class RecordsApi:
             return {"cancelled": True}
         export_records(records, paths[0])
         return {"cancelled": False, "count": len(records), "path": paths[0]}
+
+    def open_review(self, record_id):
+        """Launch the synchronized video+pose review window for one saved record."""
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError("請先選取一筆紀錄")
+        record_id = record_id.strip()
+        self._store.session_dir(record_id)
+        if not self._store.has_session_review(record_id):
+            raise ValueError("此筆紀錄沒有對應的影片與逐格證據，無法同步回看")
+        subprocess.Popen(
+            [sys.executable, "-m", "rehab_records", "review", record_id,
+             "--store-dir", str(self._store.root)],
+            cwd=Path(__file__).resolve().parents[1],
+        )
+        return {"opened": True, "record_id": record_id}
 
     def open_analysis(self, payload, mode):
         """Pass the HTML session draft to the existing analyzer UI without a temp file."""

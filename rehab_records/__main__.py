@@ -15,6 +15,9 @@ def main(argv=None):
     gui.add_argument("--session-json-stdin", action="store_true", help=argparse.SUPPRESS)
     gui.add_argument("--analysis-mode", choices=("live", "video"), help=argparse.SUPPRESS)
     commands.add_parser("web", help="開啟 PyWebView HTML 復健紀錄與趨勢工作台（試作）")
+    review = commands.add_parser("review", help="開啟指定紀錄的同步回看視窗")
+    review.add_argument("record_id")
+    review.add_argument("--store-dir")
     validate = commands.add_parser("validate", help="驗證單筆 JSON 或紀錄陣列")
     validate.add_argument("input")
     export = commands.add_parser("export", help="驗證後以 JSON 陣列原子替換指定輸出檔")
@@ -40,6 +43,10 @@ def main(argv=None):
         if arguments.command == "web":
             from .webview_app import launch_web
             launch_web()
+            return 0
+        if arguments.command == "review":
+            from .review import launch_review
+            launch_review(arguments.record_id, store_dir=arguments.store_dir)
             return 0
         records = load_records(arguments.input)
         if arguments.command == "query":

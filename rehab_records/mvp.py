@@ -140,6 +140,11 @@ class RehabMVP:
         self._update_start_state()
 
     def _start_bridge_analysis(self):
+        if not self.root.winfo_exists():
+            return
+        if self.viewer.busy:
+            self.root.after(50, self._start_bridge_analysis)
+            return
         if self._bridge_analysis_mode == "live":
             self.start_live()
         else:
@@ -147,6 +152,9 @@ class RehabMVP:
 
     def _close_bridge_when_idle(self):
         if not self.root.winfo_exists():
+            return
+        if self.viewer.busy:
+            self.root.after(200, self._close_bridge_when_idle)
             return
         active = []
         for window in (self.viewer.live_dialog, self.viewer.video_dialog, *self.viewer.review_windows):
