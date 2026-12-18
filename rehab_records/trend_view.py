@@ -7,10 +7,64 @@ from tkinter import ttk
 
 from .contract import _timestamp
 from .gui import EXERCISE_NAMES, SIDE_NAMES, STATUS_NAMES
+from .temporal_model import MOVEMENTS, adaptive_target, angle_to_progress
 
 
 SIDE_BY_LABEL = {"本人左側": "left", "本人右側": "right"}
 EXERCISE_BY_LABEL = {label: key for key, label in EXERCISE_NAMES.items()}
+# 紀錄契約的動作鍵 → temporal_model 的動作鍵
+MOVEMENT_BY_EXERCISE = {
+    "knee_extension": "knee_extension",
+    "elbow_flexion_extension": "elbow_flexion",
+    "trunk_side_bend": "trunk_lateral",
+}
+MIN_ADAPTIVE_SESSIONS = 3  # 少於此場次數不做個人化調整，誠實顯示紀錄不足
+
+
+def _peak_angle(point, movement):
+    """取一場次的峰值角度（完成幅度最大處），無角度資料回傳 None。"""
+    low, high = point.get("min_angle_deg"), point.get("max_angle_deg")
+    if low is None or high is None:
+        return None
+    spec = MOVEMENTS[movement]
+    if movement == "trunk_lateral":
+        return max(abs(low), abs(high))
+    return high if spec["full_angle"] > spec["rest_angle"] else low
+
+
+def adaptive_advice(points, exercise):
+    """依個案歷史場次峰值幅度，給適應性個人化目標與簡單建議。
+
+    輔助性建議、非診斷；門檻為工程占位值，待復健治療師確認。
+    紀錄不足時不假裝個人化，顯示暫用固定目標。
+    """
+    movement = MOVEMENT_BY_EXERCISE[exercise]
+    spec = MOVEMENTS[movement]
+    peaks = [angle for angle in (_peak_angle(p, movement) for p in points) if angle is not None]
+    fixed = spec["full_angle"]
+    if len(peaks) < MIN_ADAPTIVE_SESSIONS:
+        return dict(
+            ready=False,
+            headline=f"個別化建議：紀錄不足（目前 {len(peaks)} 場有角度資料，需至少 {MIN_ADAPTIVE_SESSIONS} 場），暫用固定目標 {fixed:.0f}°。",
+            detail="累積足夠場次後自動依個人幅度調整。輔助建議、非診斷，門檻待治療師確認。",
+        )
+    history = [angle_to_progress(angle, movement) for angle in peaks]
+    result = adaptive_target(history, movement)
+    current = peaks[-1]
+    return dict(
+        ready=True,
+        headline=(
+            f"個別化建議：個人目標角度約 {result['target_angle']:.0f}°"
+            f"（完整幅度 {result['target_factor'] * 100:.0f}%），最近一場峰值 {current:.0f}°，"
+            f"固定目標為 {fixed:.0f}°。"
+        ),
+        detail=(
+            f"依最近 {min(len(peaks), 20)} 場峰值第 70 百分位調整；吃力或疼痛請降低並告知治療師。"
+            "輔助建議、非診斷，門檻待治療師確認。"
+        ),
+        target_angle=result["target_angle"],
+        target_factor=result["target_factor"],
+    )
 
 
 def build_trend_series(records, *, subject_id, exercise, side):
@@ -101,7 +155,7 @@ class TrendView(ttk.Frame):
     """Interactive cross-day count & ROM trend tab that auto-refreshes on new records."""
 
     def __init__(self, parent, *, on_select_record=None):
-        super().__init__(parent, padding=12)
+        super().__init__(parent, padding=6)
         self.on_select_record = on_select_record
         self.records = []
         self.points = []
@@ -115,7 +169,7 @@ class TrendView(ttk.Frame):
             foreground="#586b7c",
         ).pack(anchor="w", pady=(2, 8))
 
-        controls = ttk.LabelFrame(self, text="趨勢對象", padding=8)
+        controls = ttk.LabelFrame(self, text="趨勢對象", padding=4)
         controls.pack(fill="x")
         self.subject_var = tk.StringVar(value="")
         self.exercise_var = tk.StringVar(value=EXERCISE_NAMES["knee_extension"])
@@ -149,6 +203,15 @@ class TrendView(ttk.Frame):
         self.warning_var = tk.StringVar(value="")
         ttk.Label(self, textvariable=self.warning_var, foreground="#9a5017", wraplength=1040).pack(anchor="w", pady=(0, 6))
 
+        adaptive_frame = ttk.LabelFrame(self, text="適應性個別化建議（依個人完成幅度自動調整目標）", padding=4)
+        adaptive_frame.pack(fill="x", pady=(0, 6))
+        self.adaptive_var = tk.StringVar(value="個別化建議：尚無紀錄。")
+        ttk.Label(adaptive_frame, textvariable=self.adaptive_var, font=("Microsoft JhengHei UI", 10, "bold"),
+                  foreground="#116d78", wraplength=1040).pack(anchor="w")
+        self.adaptive_detail_var = tk.StringVar(value="")
+        ttk.Label(adaptive_frame, textvariable=self.adaptive_detail_var, foreground="#586b7c",
+                  wraplength=1040).pack(anchor="w", pady=(2, 0))
+
         charts = ttk.Frame(self)
         charts.pack(fill="both", expand=True)
         charts.rowconfigure(0, weight=1)
@@ -157,7 +220,7 @@ class TrendView(ttk.Frame):
 
         count_frame = ttk.LabelFrame(charts, text="跨日完整次數（青色實心＝可確認總數 ｜ 橘色虛線與 ?＝含缺漏，實際總數未知）", padding=6)
         count_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 6))
-        self.count_canvas = tk.Canvas(count_frame, height=160, background="white",
+        self.count_canvas = tk.Canvas(count_frame, height=90, background="white",
                                       highlightthickness=1, highlightbackground="#ccd6df")
         self.count_canvas.pack(fill="both", expand=True)
         self.count_canvas.bind("<Configure>", lambda _e: self.draw_charts())
@@ -165,7 +228,7 @@ class TrendView(ttk.Frame):
 
         rom_frame = ttk.LabelFrame(charts, text="跨日活動度 ROM 趨勢（度；0.1.0 舊紀錄或無有效影格時不補假零值）", padding=6)
         rom_frame.grid(row=1, column=0, sticky="nsew")
-        self.rom_canvas = tk.Canvas(rom_frame, height=160, background="white",
+        self.rom_canvas = tk.Canvas(rom_frame, height=90, background="white",
                                     highlightthickness=1, highlightbackground="#ccd6df")
         self.rom_canvas.pack(fill="both", expand=True)
         self.rom_canvas.bind("<Configure>", lambda _e: self.draw_charts())
@@ -228,6 +291,9 @@ class TrendView(ttk.Frame):
                             f"此動作在「{SIDE_NAMES[other]}」有 {len(other_points)} 筆紀錄，可切換側別查看。")
         self.headline_var.set(headline)
         self.warning_var.set(summary["warning"])
+        advice = adaptive_advice(self.points, exercise)
+        self.adaptive_var.set(advice["headline"])
+        self.adaptive_detail_var.set(advice["detail"])
         self.selected_index = len(self.points) - 1 if self.points else None
         self._update_inspect_text()
         self.draw_charts()
