@@ -11,7 +11,7 @@ import unittest
 from rehab_records import RecordStore, SCHEMA_VERSION, validate_record
 from rehab_records.gui import EXERCISE_NAMES
 from rehab_records.mvp import RehabMVP
-from rehab_records.trend_view import build_trend_series, summarize_trend
+from rehab_records.trend_view import adaptive_advice, build_trend_series, summarize_trend
 from rehab_records.video import VideoAnalysis
 
 
@@ -94,6 +94,26 @@ class TrendDataTests(unittest.TestCase):
         self.assertEqual(summary["warning"], "")
         self.assertIn("+2 次", summary["headline"])
         self.assertIn("+7.0°", summary["headline"])
+
+    def test_adaptive_advice_personalizes_target_and_reports_insufficient_data(self):
+        records = [
+            make_record(f"a{i}", started_at=f"2026-12-{8 + i:02d}T09:00:00+08:00",
+                        complete=3, gap=0, min_angle=92.0, max_angle=peak, rom=peak - 92.0)
+            for i, peak in enumerate((128.0, 132.0, 136.0, 140.0))
+        ]
+        points = build_trend_series(records, subject_id="patient-001",
+                                    exercise="knee_extension", side="right")
+        advice = adaptive_advice(points, "knee_extension")
+        self.assertTrue(advice["ready"])
+        self.assertLess(advice["target_angle"], 155.0)  # 個人化目標低於固定完整目標
+        self.assertGreaterEqual(advice["target_factor"], 0.5)
+        self.assertIn("個人目標角度", advice["headline"])
+        self.assertIn("非診斷", advice["detail"])
+
+        insufficient = adaptive_advice(points[:2], "knee_extension")
+        self.assertFalse(insufficient["ready"])
+        self.assertIn("紀錄不足", insufficient["headline"])
+        self.assertIn("暫用固定目標", insufficient["headline"])
 
 
 class TrendGuiTests(unittest.TestCase):
